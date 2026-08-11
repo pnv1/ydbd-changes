@@ -1,0 +1,430 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f7f8fa, #101316);
+  --surface: light-dark(#ffffff, #171b1f);
+  --surface-alt: light-dark(#f1f3f5, #1c2126);
+  --ink: light-dark(#24292f, #e6edf3);
+  --muted: light-dark(#66707b, #8b949e);
+  --line: light-dark(#d8dee4, #30363d);
+  --red-bg: light-dark(#ffebe9, #3b171a);
+  --red-line: light-dark(#cf222e, #f85149);
+  --orange-bg: light-dark(#fff1e5, #3b2416);
+  --orange-line: light-dark(#bc4c00, #f0883e);
+  --green-bg: light-dark(#dafbe1, #12351f);
+  --green-line: light-dark(#1a7f37, #3fb950);
+  --yellow-bg: light-dark(#fff7a8, #403800);
+  --yellow-line: light-dark(#9a7600, #f2cc60);
+  --focus: light-dark(#0969da, #58a6ff);
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--bg); }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+button { font: inherit; }
+
+.diff-page {
+  width: min(1500px, 100%);
+  margin: 0 auto;
+  padding: 14px;
+}
+
+.diff-toolbar {
+  padding: 14px 16px 13px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 8px 8px 0 0;
+  background: var(--surface);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.diff-title { font-weight: 700; }
+
+.intro-heading {
+  min-width: 0;
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.intro-lead {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.intro-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.intro-list li {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.intro-rule {
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 8px;
+  border-radius: 5px;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.intro-rule.removed { background: var(--red-bg); }
+.intro-rule.hidden { background: var(--orange-bg); }
+.intro-rule.deprecated { background: var(--yellow-bg); }
+.intro-rule.added { background: var(--green-bg); }
+.intro-rule.neutral { background: var(--surface-alt); }
+
+.intro-note {
+  margin: 10px 0 0;
+  font-size: 11px;
+}
+
+.description-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.description-toggle input {
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--focus);
+}
+
+.diff-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--line);
+  background: var(--surface-alt);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.diff-head div { padding: 8px 38px; }
+.diff-head div + div { border-left: 1px solid var(--line); }
+
+.diff {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  background: var(--surface);
+}
+
+.loading { margin: 0; padding: 24px; color: var(--muted); }
+
+.diff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-height: 31px;
+}
+
+.diff-row:not(.inline-comment-row):hover .diff-cell:not(.removed):not(.hidden):not(.added):not(.deprecated) {
+  background: color-mix(in srgb, var(--surface-alt) 38%, var(--surface));
+}
+
+.diff-cell {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 30px;
+  align-items: stretch;
+  background: var(--surface);
+}
+
+.diff-cell + .diff-cell { border-left: 1px solid var(--line); }
+
+.diff-cell.empty { background: color-mix(in srgb, var(--surface-alt) 55%, transparent); }
+.diff-cell.removed { background: var(--red-bg); }
+.diff-cell.hidden { background: var(--orange-bg); }
+.diff-cell.added { background: var(--green-bg); }
+.diff-cell.deprecated { background: var(--yellow-bg); }
+
+.marker {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface-alt) 72%, transparent);
+  user-select: none;
+}
+
+.removed .marker { color: var(--red-line); background: color-mix(in srgb, var(--red-bg) 65%, var(--surface-alt)); }
+.hidden .marker { color: var(--orange-line); background: color-mix(in srgb, var(--orange-bg) 65%, var(--surface-alt)); }
+.added .marker { color: var(--green-line); background: color-mix(in srgb, var(--green-bg) 65%, var(--surface-alt)); }
+.deprecated .marker { color: var(--yellow-line); background: color-mix(in srgb, var(--yellow-bg) 65%, var(--surface-alt)); }
+
+.command {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-height: 32px;
+  padding: 0 8px;
+}
+
+.ghost-command {
+  min-width: 0;
+  min-height: 32px;
+  display: flex;
+  align-items: stretch;
+  padding: 0 8px;
+}
+
+.tree-prefix {
+  display: inline-flex;
+  align-self: stretch;
+  align-items: center;
+  color: var(--muted);
+  user-select: none;
+}
+
+.guide {
+  width: 32px;
+  align-self: stretch;
+  flex: 0 0 32px;
+  position: relative;
+}
+
+.guide.has-next::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 16px;
+  width: 1px;
+  background: color-mix(in srgb, var(--muted) 66%, transparent);
+}
+
+.connector {
+  width: 32px;
+  align-self: stretch;
+  flex: 0 0 32px;
+  position: relative;
+}
+
+.connector::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  right: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--muted) 66%, transparent);
+}
+
+.connector::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: 16px;
+  width: 1px;
+  background: color-mix(in srgb, var(--muted) 66%, transparent);
+}
+
+.connector.is-last::before {
+  bottom: 50%;
+}
+
+.collapse-button {
+  width: 12px;
+  height: 18px;
+  flex: 0 0 12px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.collapse-button { cursor: pointer; }
+.collapse-button:hover { color: var(--ink); background: color-mix(in srgb, var(--focus) 12%, transparent); }
+.collapse-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+.child-count {
+  min-width: 18px;
+  margin-left: 2px;
+  padding: 0 5px;
+  border: 1px solid color-mix(in srgb, var(--muted) 35%, transparent);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.command-name {
+  margin-left: 4px;
+  color: var(--ink);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.aliases {
+  overflow: hidden;
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.command-description {
+  min-width: 0;
+  overflow: hidden;
+  margin-left: 10px;
+  color: var(--muted);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff.hide-descriptions .command-description { display: none; }
+
+.comment-button {
+  width: 28px;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  border: 0;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.comment-button::before {
+  content: "";
+  width: 13px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+
+.comment-button::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  margin: 8px 0 0 -13px;
+  border-left: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: skewY(-35deg);
+}
+
+.comment-button:hover { color: var(--focus); background: color-mix(in srgb, var(--focus) 10%, transparent); }
+.comment-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
+.comment-button[aria-expanded="true"] { color: var(--focus); background: color-mix(in srgb, var(--focus) 12%, transparent); }
+.removed .comment-button { color: var(--red-line); }
+.hidden .comment-button { color: var(--orange-line); }
+.deprecated .comment-button { color: var(--yellow-line); }
+.added .comment-button { color: var(--green-line); }
+
+.inline-comment-row { min-height: 0; }
+
+.inline-comment-cell {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 30px;
+  background: var(--surface);
+}
+
+.inline-comment {
+  --comment-bg: var(--surface-alt);
+  --comment-line: var(--line);
+  position: relative;
+  grid-column: 2 / 4;
+  margin: 5px 10px 11px 8px;
+  padding: 11px 13px;
+  border: 1px solid var(--comment-line);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--comment-bg);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--bg) 45%, transparent);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  animation: reveal-comment 120ms ease-out;
+}
+
+.inline-comment::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-top: 1px solid var(--comment-line);
+  border-left: 1px solid var(--comment-line);
+  background: var(--comment-bg);
+  transform: rotate(45deg);
+}
+
+.inline-comment.tone-removed { --comment-bg: var(--red-bg); --comment-line: var(--red-line); }
+.inline-comment.tone-hidden { --comment-bg: var(--orange-bg); --comment-line: var(--orange-line); }
+.inline-comment.tone-deprecated { --comment-bg: var(--yellow-bg); --comment-line: var(--yellow-line); }
+.inline-comment.tone-added { --comment-bg: var(--green-bg); --comment-line: var(--green-line); }
+
+.inline-comment-status {
+  color: var(--comment-line);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.inline-comment-path {
+  margin: 2px 0 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.inline-comment-text,
+.inline-comment-replacement { margin: 0; }
+.inline-comment-replacement { margin-top: 7px; color: var(--muted); font-size: 12px; }
+
+@keyframes reveal-comment {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 720px) {
+  .diff-page { width: max-content; min-width: 900px; padding: 8px; }
+  body { overflow-x: auto; }
+  .diff-toolbar { position: sticky; left: 8px; width: calc(100vw - 16px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inline-comment { animation: none; }
+}

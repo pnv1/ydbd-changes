@@ -1,0 +1,219 @@
+{
+  "version": 1,
+  "title": "Предлагаемая структура команд ydbd",
+  "principle": "В публичном --help остаются server и административные команды, которым действительно нужен ydbd. Старые пути сначала скрываются без поломки сценариев.",
+  "stages": [
+    {
+      "id": "help",
+      "label": "1. Порядок в --help",
+      "description": "Команда исчезает из справки, но продолжает работать без изменения поведения."
+    },
+    {
+      "id": "warn",
+      "label": "2. Предупреждение",
+      "description": "Команда работает, но пишет в stderr предупреждение о deprecation и рекомендуемую замену."
+    },
+    {
+      "id": "error",
+      "label": "3. Ошибка",
+      "description": "Команда больше не выполняется: пишет понятное сообщение в stderr и возвращает ненулевой код."
+    },
+    {
+      "id": "remove",
+      "label": "4. Удаление кода",
+      "description": "Совместимый обработчик удаляется после объявленного срока и проверки использования."
+    }
+  ],
+  "changes": [
+    {
+      "path": "config",
+      "action": "hide-tree",
+      "decision": "accepted",
+      "reason": "Старый контейнер config скрывается после переноса validate в административное дерево."
+    },
+    {
+      "path": "config validate",
+      "action": "move",
+      "targetPath": "admin config validate",
+      "decision": "accepted",
+      "replacement": "ydbd admin config validate",
+      "reason": "Локальная административная утилита логичнее находится внутри admin. Старый путь остаётся скрытым совместимым alias."
+    },
+    {
+      "path": "cms",
+      "action": "hide-tree",
+      "decision": "accepted",
+      "replacement": "Public CMS API",
+      "reason": "Предполагается, что эти команды использует только duty infra в облачных скриптах. Нужно обсудить с командой duty infra переход на public API; до этого всё поддерево остаётся доступным, но скрытым из --help."
+    },
+    {
+      "path": "admin blobstorage config propose",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "reason": "Очень старое legacy, уже давно не актуально."
+    },
+    {
+      "path": "admin blobstorage config invoke",
+      "action": "deprecate",
+      "decision": "accepted",
+      "reason": "Команда пока остаётся в --help, но в будущем её функциональность планируется перенести в public API и ydb CLI."
+    },
+    {
+      "path": "admin blobstorage genconfig",
+      "action": "deprecate-tree",
+      "decision": "accepted",
+      "reason": "Команда пока остаётся в --help вместе с подкомандами, но в будущем её функциональность планируется перенести в public API и ydb CLI."
+    },
+    {
+      "path": "admin console",
+      "action": "deprecate-tree",
+      "decision": "accepted",
+      "reason": "Наверняка будет не нужно после перехода на config v2."
+    },
+    {
+      "path": "admin database",
+      "action": "note",
+      "decision": "accepted",
+      "reason": "Со слов @mzinal используется в onprem."
+    },
+    {
+      "path": "admin debug",
+      "action": "hide-tree",
+      "decision": "accepted",
+      "reason": "Нужна только нескольким разработчикам из blobstorage. @alexvru дал добро на скрытие из --help."
+    },
+    {
+      "path": "admin node",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "UI и public API",
+      "reason": "Операции с узлами уже доступны через UI и public API, поэтому поддерево удаляется из ydbd."
+    },
+    {
+      "path": "admin tablet # kill",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "UI и public API",
+      "reason": "Операция уже доступна через UI и public API."
+    },
+    {
+      "path": "admin tablet drain",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "UI и public API",
+      "reason": "Операция уже доступна через UI и public API."
+    },
+    {
+      "path": "admin tablet fill",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "UI и public API",
+      "reason": "Операция уже доступна через UI и public API."
+    },
+    {
+      "path": "db",
+      "action": "hide-tree",
+      "decision": "accepted",
+      "reason": "Ветка db целиком исчезает из публичной структуры ydbd. Старые пути временно продолжают работать как скрытые deprecated-команды."
+    },
+    {
+      "path": "db schema",
+      "action": "hide-tree",
+      "decision": "accepted",
+      "reason": "Контейнер schema скрывается: часть его команд удаляется, а execute и user-attribute временно продолжают работать по старым скрытым путям после переноса."
+    },
+    {
+      "path": "db minikql",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "Нет",
+      "reason": "@azevaykin: «Получается, что **ydbd db minikql** можно удалить»."
+    },
+    {
+      "path": "db schema access",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "ydb scheme permissions",
+      "reason": "Функциональность уже покрыта public API и ydb CLI."
+    },
+    {
+      "path": "db schema chown",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb scheme permissions chown",
+      "reason": "Функциональность уже покрыта public API и ydb CLI."
+    },
+    {
+      "path": "db schema describe",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb scheme describe",
+      "reason": "Функциональность уже покрыта public API и ydb CLI."
+    },
+    {
+      "path": "db schema drop",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb scheme rmdir / ydb table drop",
+      "reason": "Функциональность уже покрыта public API и ydb CLI; точная замена зависит от типа объекта."
+    },
+    {
+      "path": "db schema init",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "Нет",
+      "reason": "Команда считается legacy и удаляется без замены."
+    },
+    {
+      "path": "db schema ls",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb scheme ls",
+      "reason": "Функциональность уже покрыта public API и ydb CLI."
+    },
+    {
+      "path": "db schema mkdir",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb scheme mkdir",
+      "reason": "Функциональность уже покрыта public API и ydb CLI."
+    },
+    {
+      "path": "db schema table",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "ydb table",
+      "reason": "Функциональность уже покрыта public API и ydb CLI."
+    },
+    {
+      "path": "db schema execute",
+      "action": "move",
+      "targetPath": "admin scheme execute",
+      "decision": "accepted",
+      "replacement": "ydbd admin scheme execute",
+      "reason": "Низкоуровневая schema-операция остаётся административной командой. Название scheme согласовано с деревом команд ydb CLI."
+    },
+    {
+      "path": "db schema user-attribute",
+      "action": "move",
+      "targetPath": "admin scheme user-attribute",
+      "decision": "accepted",
+      "replacement": "ydbd admin scheme user-attribute",
+      "reason": "Работа с атрибутами произвольных schema-объектов остаётся в административном дереве рядом с другими schema-операциями. Необходимость команды пока под вопросом."
+    },
+    {
+      "path": "discovery",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "ydb discovery / public Discovery API",
+      "reason": "Функциональность уже доступна через public API и ydb CLI."
+    },
+    {
+      "path": "whoami",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb auth whoami",
+      "reason": "Функциональность уже доступна через public API и ydb CLI."
+    }
+  ]
+}

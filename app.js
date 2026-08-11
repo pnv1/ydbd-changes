@@ -1,0 +1,429 @@
+const diffElement = document.querySelector("#diff");
+const descriptionToggle = document.querySelector("#description-toggle");
+
+let proposal;
+let currentState;
+const collapsedPaths = new Set();
+const expandedComments = new Set();
+
+function escapeHtml(value = "") {
+  return String(value).replace(/[&<>'"]/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "'": "&#39;",
+    '"': "&quot;"
+  })[character]);
+}
+
+function formatComment(value = "") {
+  return escapeHtml(value).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+}
+
+function cloneTree(nodes) {
+  return nodes.map(node => ({
+    ...node,
+    children: node.children ? cloneTree(node.children) : []
+  }));
+}
+
+function fullPath(parentPath, name) {
+  return [parentPath, name].filter(Boolean).join(" ");
+}
+
+function exactChange(path) {
+  return proposal.changes.find(change => change.path === path);
+}
+
+function inheritedChange(path) {
+  const treeActions = new Set(["remove-tree", "hide-tree", "deprecate-tree", "question"]);
+  return proposal.changes
+    .filter(change => treeActions.has(change.action) && path.startsWith(`${change.path} `))
+    .sort((left, right) => right.path.length - left.path.length)[0];
+}
+
+function markTree(nodes, parentPath = "") {
+  return nodes.map(node => {
+    const path = fullPath(parentPath, node.name);
+    return {
+      ...node,
+      path,
+      change: exactChange(path) || inheritedChange(path),
+      children: markTree(node.children || [], path)
+    };
+  });
+}
+
+function findNode(nodes, path) {
+  for (const node of nodes) {
+    if (node.path === path) return node;
+    const found = findNode(node.children || [], path);
+    if (found) return found;
+  }
+  return null;
+}
+
+function insertPath(nodes, segments, source, change, parentPath = "") {
+  const [name, ...rest] = segments;
+  let node = nodes.find(candidate => candidate.name === name);
+
+  if (!node) {
+    node = { name, description: "", aliases: [], children: [], synthetic: true };
+    nodes.push(node);
+  }
+
+  node.path = fullPath(parentPath, name);
+  if (rest.length) {
+    insertPath(node.children, rest, source, change, node.path);
+  } else {
+    node.description = source?.description || "";
+    node.aliases = source?.aliases || [];
+    node.change = { ...change, target: true };
+    node.children = cloneMovedChildren(source?.children || [], node.path, change);
+    node.synthetic = true;
+  }
+}
+
+function cloneMovedChildren(children, parentPath, change) {
+  return children.map(child => {
+    const path = fullPath(parentPath, child.name);
+    return {
+      ...child,
+      path,
+      change: { ...change, target: true },
+      children: cloneMovedChildren(child.children || [], path, change)
+    };
+  });
+}
+
+function isRemoved(node) {
+  const change = node.change;
+  if (!change || change.decision !== "accepted") return false;
+  return ["remove", "remove-tree", "hide", "hide-tree"].includes(change.action) ||
+    (change.action === "move" && !change.target);
+}
+
+function hasVisibleTarget(node) {
+  if (isRemoved(node)) return false;
+  if (!node.children.length) return true;
+  return node.synthetic || node.children.some(hasVisibleTarget);
+}
+
+function buildTargetTree(currentTree) {
+  const target = markTree(cloneTree(currentTree));
+
+  proposal.changes.filter(change => change.action === "move").forEach(change => {
+    const source = findNode(currentTree, change.path);
+    insertPath(target, change.targetPath.split(" "), source, change);
+  });
+
+  return target;
+}
+
+function visibleChildren(node, target) {
+  return (node.children || []).filter(child => !target || hasVisibleTarget(child));
+}
+
+function flatten(nodes, target, guides = [], root = false, laneKeys = []) {
+  const result = [];
+  const visibleNodes = nodes.filter(node => !target || hasVisibleTarget(node));
+
+  visibleNodes.forEach((node, index) => {
+    const isLast = index === visibleNodes.length - 1;
+    const children = visibleChildren(node, target);
+    const collapseKey = node.change?.action === "move" ? node.change.path : node.path;
+    const collapsed = collapsedPaths.has(collapseKey);
+    result.push({
+      ...node,
+      guides,
+      laneKeys,
+      isLast,
+      isRoot: root,
+      childCount: children.length,
+      collapsible: children.length > 0,
+      collapseKey,
+      collapsed
+    });
+
+    if (!collapsed && children.length) {
+      result.push(...flatten(
+        children,
+        target,
+        root ? [] : [...guides, !isLast],
+        false,
+        [...laneKeys, node.path]
+      ));
+    }
+  });
+  return result;
+}
+
+function withRoot(nodes) {
+  return [{
+    name: "ydbd",
+    path: "ydbd",
+    description: "YDB client/server binary",
+    aliases: [],
+    children: nodes,
+    syntheticRoot: true
+  }];
+}
+
+function lcsDiff(left, right) {
+  const rows = Array.from({ length: left.length + 1 }, () => new Uint16Array(right.length + 1));
+
+  for (let i = left.length - 1; i >= 0; i -= 1) {
+    for (let j = right.length - 1; j >= 0; j -= 1) {
+      rows[i][j] = left[i].path === right[j].path
+        ? rows[i + 1][j + 1] + 1
+        : Math.max(rows[i + 1][j], rows[i][j + 1]);
+    }
+  }
+
+  const diff = [];
+  let i = 0;
+  let j = 0;
+  while (i < left.length || j < right.length) {
+    if (i < left.length && j < right.length && left[i].path === right[j].path) {
+      const action = left[i].change?.action;
+      const type = action === "deprecate" || action === "deprecate-tree" || action === "question"
+        ? "deprecated"
+        : "same";
+      diff.push({ left: left[i], right: right[j], type });
+      i += 1;
+      j += 1;
+    } else if (j < right.length && (
+      i === left.length ||
+      rows[i][j + 1] > rows[i + 1][j] ||
+      (rows[i][j + 1] === rows[i + 1][j] && right[j].guides.length > left[i].guides.length)
+    )) {
+      diff.push({ left: null, right: right[j], type: "added" });
+      j += 1;
+    } else {
+      const action = left[i].change?.action;
+      const type = action === "hide" || action === "hide-tree" || action === "move"
+        ? "hidden"
+        : "removed";
+      diff.push({ left: left[i], right: null, type });
+      i += 1;
+    }
+  }
+  return diff;
+}
+
+function commentFor(node, side) {
+  if (!node) return null;
+  if (node.change?.action === "move") {
+    return side === "after" && node.change.targetPath === node.path ? node.change : null;
+  }
+  if (side === "before" && node.change?.path === node.path) return node.change;
+  return null;
+}
+
+function commentKey(node, side) {
+  return `${side}:${node.path}`;
+}
+
+function renderCommentButton(node, side) {
+  const comment = commentFor(node, side);
+  if (!comment) return "";
+  const key = commentKey(node, side);
+  const expanded = expandedComments.has(key);
+  return `<button class="comment-button" type="button" data-comment="${escapeHtml(key)}" aria-expanded="${expanded}" aria-label="${expanded ? "Скрыть" : "Показать"} комментарий к ${escapeHtml(node.path)}"></button>`;
+}
+
+function commentPresentation(comment, side) {
+  if (comment.action === "move") return { tone: side === "after" ? "added" : "hidden", status: side === "after" ? "Новый путь" : "Скрываем старый путь" };
+  if (comment.action === "hide" || comment.action === "hide-tree") return { tone: "hidden", status: "Скрываем" };
+  if (comment.action === "remove" || comment.action === "remove-tree") return { tone: "removed", status: "Удаляем" };
+  if (comment.action === "note") return { tone: "neutral", status: "Комментарий" };
+  return { tone: "deprecated", status: "Будущий deprecated" };
+}
+
+function renderInlineCommentCell(node, side) {
+  const comment = commentFor(node, side);
+  if (!comment || !expandedComments.has(commentKey(node, side))) {
+    return '<div class="diff-cell inline-comment-cell" aria-hidden="true"></div>';
+  }
+
+  const { tone, status } = commentPresentation(comment, side);
+  const path = comment.action === "move" ? `${comment.path} → ${comment.targetPath}` : node.path;
+  const replacement = comment.replacement
+    ? `<p class="inline-comment-replacement">Замена: ${escapeHtml(comment.replacement)}</p>`
+    : "";
+
+  return `
+    <div class="diff-cell inline-comment-cell">
+      <article class="inline-comment tone-${tone}">
+        <span class="inline-comment-status">${status}</span>
+        <h3 class="inline-comment-path">${escapeHtml(path)}</h3>
+        <p class="inline-comment-text">${formatComment(comment.reason)}</p>
+        ${replacement}
+      </article>
+    </div>`;
+}
+
+function renderInlineCommentRow(line) {
+  const leftExpanded = line.left && commentFor(line.left, "before") && expandedComments.has(commentKey(line.left, "before"));
+  const rightExpanded = line.right && commentFor(line.right, "after") && expandedComments.has(commentKey(line.right, "after"));
+  if (!leftExpanded && !rightExpanded) return "";
+
+  return `
+    <div class="diff-row inline-comment-row">
+      ${renderInlineCommentCell(line.left, "before")}
+      ${renderInlineCommentCell(line.right, "after")}
+    </div>`;
+}
+
+function renderGhostCell(activeDepths = []) {
+  if (!activeDepths.length) return '<div class="diff-cell empty" aria-hidden="true"><span class="marker"></span></div>';
+
+  const active = new Set(activeDepths);
+  const maxDepth = Math.max(...activeDepths);
+  const guides = Array.from({ length: maxDepth + 1 }, (_, depth) =>
+    `<span class="guide${active.has(depth) ? " has-next" : ""}"></span>`
+  ).join("");
+
+  return `
+    <div class="diff-cell empty" aria-hidden="true">
+      <span class="marker"></span>
+      <div class="ghost-command">
+        <span class="tree-prefix">${guides}</span>
+      </div>
+    </div>`;
+}
+
+function renderCell(node, type, side, ghostDepths = []) {
+  if (!node) return renderGhostCell(ghostDepths);
+
+  const cellType = type === "same" ? "" : type;
+  const marker = type === "removed" || type === "hidden" ? "−" : type === "added" ? "+" : type === "deprecated" ? "~" : "";
+  const aliases = node.aliases?.length ? `<span class="aliases">(${escapeHtml(node.aliases.join(", "))})</span>` : "";
+  const description = node.description ? `<span class="command-description">${escapeHtml(node.description)}</span>` : "";
+  const guides = node.guides.map(hasNext => `<span class="guide${hasNext ? " has-next" : ""}"></span>`).join("");
+  const connector = node.isRoot ? "" : `<span class="connector${node.isLast ? " is-last" : " has-next"}"></span>`;
+  const collapse = node.collapsible
+    ? `<button class="collapse-button" type="button" data-collapse="${escapeHtml(node.collapseKey)}" aria-expanded="${!node.collapsed}" aria-label="${node.collapsed ? "Развернуть" : "Свернуть"} ${escapeHtml(node.path)}">${node.collapsed ? "▸" : "▾"}</button>`
+    : "";
+  const count = node.collapsed ? `<span class="child-count">${node.childCount}</span>` : "";
+
+  return `
+    <div class="diff-cell ${cellType}" data-side="${side}">
+      <span class="marker" aria-hidden="true">${marker}</span>
+      <div class="command">
+        <span class="tree-prefix" aria-hidden="true">${guides}${connector}</span>
+        ${collapse}
+        <span class="command-name">${escapeHtml(node.name)}</span>
+        ${aliases}
+        ${count}
+        ${description}
+      </div>
+      ${renderCommentButton(node, side)}
+    </div>`;
+}
+
+function lanesAtBoundary(node, direction) {
+  if (!node) return new Map();
+  const lanes = new Map();
+
+  node.guides.forEach((active, depth) => {
+    if (active) lanes.set(node.laneKeys[depth], depth);
+  });
+
+  const currentDepth = node.guides.length;
+  const currentLane = node.laneKeys[currentDepth];
+  const connectorContinues = direction === "before" || !node.isLast;
+  if (!node.isRoot && connectorContinues && currentLane) {
+    lanes.set(currentLane, currentDepth);
+  }
+
+  return lanes;
+}
+
+function calculateGhostLanes(lines, side) {
+  const result = Array.from({ length: lines.length }, () => []);
+  let index = 0;
+
+  while (index < lines.length) {
+    if (lines[index][side]) {
+      index += 1;
+      continue;
+    }
+
+    const start = index;
+    while (index < lines.length && !lines[index][side]) index += 1;
+    const end = index;
+    const previous = start > 0 ? lines[start - 1][side] : null;
+    const next = end < lines.length ? lines[end][side] : null;
+    const afterPrevious = lanesAtBoundary(previous, "after");
+    const beforeNext = lanesAtBoundary(next, "before");
+    const continuousDepths = [];
+
+    afterPrevious.forEach((depth, key) => {
+      if (beforeNext.get(key) === depth) continuousDepths.push(depth);
+    });
+
+    for (let gapIndex = start; gapIndex < end; gapIndex += 1) {
+      result[gapIndex] = continuousDepths;
+    }
+  }
+
+  return result;
+}
+
+function renderDiff(current) {
+  const currentTree = markTree(cloneTree(current.commands));
+  const targetTree = buildTargetTree(currentTree);
+  const lines = lcsDiff(flatten(withRoot(currentTree), false, [], true), flatten(withRoot(targetTree), true, [], true));
+  const leftGhosts = calculateGhostLanes(lines, "left");
+  const rightGhosts = calculateGhostLanes(lines, "right");
+
+  diffElement.innerHTML = lines.map((line, index) => {
+    const commandRow = `
+      <div class="diff-row">
+        ${renderCell(line.left, line.type === "added" ? "same" : line.type, "before", leftGhosts[index])}
+        ${renderCell(line.right, line.type === "removed" || line.type === "hidden" ? "same" : line.type, "after", rightGhosts[index])}
+      </div>`;
+    return commandRow + renderInlineCommentRow(line);
+  }).join("");
+}
+
+diffElement.addEventListener("click", event => {
+  const collapseButton = event.target.closest("[data-collapse]");
+  if (collapseButton) {
+    const path = collapseButton.dataset.collapse;
+    if (collapsedPaths.has(path)) collapsedPaths.delete(path);
+    else collapsedPaths.add(path);
+    renderDiff(currentState);
+    return;
+  }
+
+  const button = event.target.closest("[data-comment]");
+  if (button) {
+    const key = button.dataset.comment;
+    if (expandedComments.has(key)) expandedComments.delete(key);
+    else expandedComments.add(key);
+    renderDiff(currentState);
+  }
+});
+
+descriptionToggle.addEventListener("change", () => {
+  diffElement.classList.toggle("hide-descriptions", !descriptionToggle.checked);
+});
+
+Promise.all([
+  fetch("current-state.json").then(response => {
+    if (!response.ok) throw new Error("current-state.json");
+    return response.json();
+  }),
+  fetch("proposed-state.json").then(response => {
+    if (!response.ok) throw new Error("proposed-state.json");
+    return response.json();
+  })
+]).then(([current, loadedProposal]) => {
+  proposal = loadedProposal;
+  currentState = current;
+  renderDiff(current);
+}).catch(error => {
+  diffElement.innerHTML = `<p class="loading">Не удалось загрузить ${escapeHtml(error.message)}.</p>`;
+});

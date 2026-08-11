@@ -1,0 +1,310 @@
+{
+  "version": 1,
+  "source": "ydbd -hh output supplied for the RFC draft",
+  "commands": [
+    {
+      "name": "server",
+      "description": "Execute YDB server",
+      "api": "local"
+    },
+    {
+      "name": "admin",
+      "description": "YDB management and administration",
+      "children": [
+        {
+          "name": "blobstorage",
+          "aliases": ["bs"],
+          "description": "Blob Storage management",
+          "children": [
+            {
+              "name": "config",
+              "description": "Configuration management",
+              "children": [
+                { "name": "init", "description": "Manage BlobStorage config using YAML description.", "api": "internal" },
+                { "name": "invoke", "description": "Query or update blob storage configuration", "api": "internal" },
+                {
+                  "name": "propose",
+                  "description": "Configuration proposition for migration and initial configuring",
+                  "children": [
+                    { "name": "storage-pools", "aliases": ["sp"], "description": "Propose cluster Storage Pool configuration for migration", "api": "internal" }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "disk",
+              "description": "Disk management",
+              "children": [
+                { "name": "format", "description": "Format local disk", "api": "local" },
+                { "name": "info", "description": "Get info about disk", "api": "local" },
+                { "name": "obliterate", "description": "Clear YDB metadata from the disk, so YDB can format the disk again on startup", "api": "local" }
+              ]
+            },
+            {
+              "name": "genconfig",
+              "description": "Config generation",
+              "children": [
+                { "name": "static", "description": "Generate configuration for static group", "api": "local" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "console",
+          "description": "Console commands",
+          "children": [
+            {
+              "name": "config",
+              "children": [
+                { "name": "get", "description": "Get current Console config", "api": "internal" },
+                { "name": "set", "description": "Modify Console config", "api": "internal" }
+              ]
+            },
+            {
+              "name": "configs",
+              "children": [
+                { "name": "convert-from-yaml", "description": "Convert config-item from yaml format", "api": "local" },
+                { "name": "convert-to-yaml", "description": "Convert config-item to yaml format", "api": "local" },
+                { "name": "dump-yaml", "description": "Dump config in yaml format", "api": "internal" },
+                { "name": "load", "description": "Load config from CMS for node with specified attributes", "api": "internal" },
+                { "name": "update", "description": "Execute Console configure request", "api": "internal" }
+              ]
+            },
+            { "name": "execute", "aliases": ["exec"], "description": "Execute console request protobuf", "api": "internal" },
+            {
+              "name": "validator",
+              "children": [
+                { "name": "disable", "description": "Disable config validator", "api": "internal" },
+                { "name": "enable", "description": "Enable config validator", "api": "internal" },
+                { "name": "list", "description": "List config validators", "api": "internal" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "database",
+          "aliases": ["db", "tenant"],
+          "description": "Database administration",
+          "children": [
+            {
+              "name": "*",
+              "description": "<database name>",
+              "children": [
+                { "name": "create", "description": "Create new database", "api": "public-no-cli" },
+                {
+                  "name": "pools",
+                  "children": [
+                    { "name": "add", "description": "Add storage resources for database", "api": "public-no-cli" }
+                  ]
+                },
+                {
+                  "name": "quotas",
+                  "description": "Manage database size quotas",
+                  "children": [
+                    { "name": "change", "description": "Change data size quotas for database", "api": "public-no-cli" }
+                  ]
+                },
+                { "name": "remove", "description": "Remove database", "api": "public-no-cli" },
+                { "name": "status", "description": "Get database status", "api": "public-no-cli" },
+                {
+                  "name": "units",
+                  "children": [
+                    { "name": "add", "description": "Add computational units for database", "api": "public-no-cli" },
+                    { "name": "deregister", "description": "Deregister computational units for database", "api": "public-no-cli" },
+                    { "name": "register", "description": "Register computational units for database", "api": "public-no-cli" },
+                    { "name": "remove", "description": "Remove computational units from database", "api": "public-no-cli" }
+                  ]
+                }
+              ]
+            },
+            { "name": "list", "description": "List existing databases", "api": "public-no-cli" },
+            { "name": "options", "description": "Describe available database options", "api": "public-no-cli" }
+          ]
+        },
+        {
+          "name": "debug",
+          "children": [
+            {
+              "name": "interconnect",
+              "aliases": ["ic"],
+              "description": "Interconnect debugging facilities",
+              "children": [
+                { "name": "closeinputsession", "description": "Terminate input session", "api": "internal" },
+                { "name": "closepeersocket", "description": "Close peer socket on existing session", "api": "internal" },
+                { "name": "load", "description": "Initiate load actor on Interconnect", "api": "internal" },
+                { "name": "poisonsession", "description": "Poison session", "api": "internal" },
+                { "name": "slowpoke", "description": "Make actor system work a bit worse", "api": "internal" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "node",
+          "description": "Nodes infrastructure administration",
+          "children": [
+            {
+              "name": "*",
+              "description": "<node id or hostname>",
+              "children": [
+                { "name": "drain", "description": "Drain node", "api": "internal" },
+                { "name": "fill", "description": "Fill node", "api": "internal" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "tablet",
+          "description": "Tablet infrastructure administration",
+          "children": [
+            {
+              "name": "#",
+              "description": "<tablet id>",
+              "children": [
+                { "name": "execute", "api": "draft" },
+                { "name": "kill", "api": "draft" },
+                { "name": "scheme-tx", "api": "draft" }
+              ]
+            },
+            { "name": "drain", "description": "Drain node", "api": "internal" },
+            { "name": "fill", "description": "Fill node", "api": "internal" }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cms",
+      "description": "CMS requests",
+      "children": [
+        {
+          "name": "config",
+          "description": "Manage CMS config",
+          "children": [
+            { "name": "get", "description": "Get CMS config", "api": "internal" },
+            { "name": "set", "description": "Set CMS config", "api": "internal" }
+          ]
+        },
+        { "name": "log", "description": "Inspect log records", "children": [{ "name": "tail", "description": "Print log tail", "api": "internal" }] },
+        {
+          "name": "marker",
+          "description": "Manage markers",
+          "children": [
+            { "name": "reset", "description": "Reset marker", "api": "internal" },
+            { "name": "set", "description": "Set marker", "api": "internal" }
+          ]
+        },
+        {
+          "name": "notify",
+          "description": "Send and manage notifications",
+          "children": [
+            { "name": "get", "description": "Get stored notification", "api": "internal" },
+            { "name": "list", "description": "List stored notifications", "api": "internal" },
+            { "name": "reject", "description": "Reject stored notification", "api": "internal" },
+            { "name": "replace", "children": [{ "name": "device", "description": "Notify about device replacement", "api": "internal" }] },
+            {
+              "name": "restart",
+              "children": [
+                { "name": "host", "description": "Notify about host restart", "api": "internal" },
+                { "name": "service", "description": "Notify about service restart", "api": "internal" }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "permission",
+          "description": "Manage issued permissions",
+          "children": [
+            { "name": "done", "description": "Done with permission", "api": "draft" },
+            { "name": "get", "description": "Get permission", "api": "draft" },
+            { "name": "list", "description": "List permissions", "api": "draft" },
+            { "name": "reject", "description": "Decline permission", "api": "draft" }
+          ]
+        },
+        {
+          "name": "request",
+          "description": "Make and manage permission requests",
+          "children": [
+            { "name": "approve", "description": "Approve scheduled request", "api": "draft" },
+            { "name": "check", "description": "check scheduled request", "api": "draft" },
+            { "name": "get", "description": "Get scheduled request", "api": "draft" },
+            { "name": "list", "description": "List scheduled requests", "api": "draft" },
+            { "name": "reject", "description": "Reject scheduled request", "api": "draft" },
+            { "name": "replace", "children": [{ "name": "device", "description": "Ask for permission to replace device", "api": "draft" }] },
+            {
+              "name": "restart",
+              "children": [
+                { "name": "host", "description": "Ask for permission to restart host", "api": "draft" },
+                { "name": "service", "description": "Ask for permission to restart service", "api": "draft" },
+                { "name": "tenant", "description": "Ask for permission to restart tenant's hosts", "api": "draft" }
+              ]
+            }
+          ]
+        },
+        { "name": "state", "description": "Get cluster state", "api": "draft" }
+      ]
+    },
+    {
+      "name": "config",
+      "description": "config utils",
+      "children": [
+        { "name": "validate", "description": "Config validation utils", "api": "local" }
+      ]
+    },
+    {
+      "name": "db",
+      "description": "YDB DB operations",
+      "children": [
+        { "name": "minikql", "aliases": ["execute", "exec", "mkql"], "description": "Execute Mini-KQL query", "api": "internal" },
+        {
+          "name": "schema",
+          "description": "Schema operations",
+          "children": [
+            {
+              "name": "access",
+              "description": "Access operations",
+              "aliases": ["acl"],
+              "children": [
+                { "name": "add", "description": "Add access right", "api": "public-cli" },
+                { "name": "clear-inheritance", "description": "Disable permission inheritance from the parent", "api": "public-cli" },
+                { "name": "remove", "description": "Remove access right", "api": "public-cli" },
+                { "name": "set-inheritance", "description": "Enable permission inheritance from the parent", "api": "public-cli" }
+              ]
+            },
+            { "name": "chown", "description": "Change owner", "api": "public-cli" },
+            { "name": "describe", "aliases": ["desc"], "description": "Describe schema object", "api": "public-cli" },
+            { "name": "drop", "description": "Remove schema object", "api": "public-cli" },
+            { "name": "execute", "aliases": ["exec"], "description": "Execute schema protobuf", "api": "internal" },
+            { "name": "init", "description": "Initialize schema root", "api": "internal" },
+            { "name": "ls", "description": "List schema object or path content", "api": "public-cli" },
+            { "name": "mkdir", "description": "Create directory", "api": "public-cli" },
+            {
+              "name": "table",
+              "description": "Table operations",
+              "children": [
+                { "name": "copy", "description": "Copy table", "api": "public-cli" },
+                { "name": "options", "description": "Describe table options", "api": "public-cli" }
+              ]
+            },
+            {
+              "name": "user-attribute",
+              "aliases": ["ua"],
+              "description": "User attribute operations",
+              "children": [
+                { "name": "del", "description": "Delete user attribute(s)", "api": "internal" },
+                { "name": "get", "description": "Get user attributes", "api": "internal" },
+                { "name": "set", "description": "Set user attribute(s)", "api": "internal" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "discovery",
+      "description": "Endpoint discovery",
+      "children": [
+        { "name": "list", "description": "List existing tenants", "api": "public-cli" }
+      ]
+    },
+    { "name": "whoami", "description": "Who am I?", "api": "public-cli" }
+  ]
+}

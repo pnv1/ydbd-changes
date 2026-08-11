@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Diff текущей и предлагаемой структуры команд ydbd">
+  <title>ydbd --help diff</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="diff-page">
+    <div class="diff-toolbar">
+      <div class="intro-heading">
+        <div>
+          <code class="diff-title">Предлагаемый принцип</code>
+          <p class="intro-lead">Уносим из <code>ydbd</code> по возможности всё, что можно:</p>
+        </div>
+        <label class="description-toggle">
+          <input id="description-toggle" type="checkbox">
+          <span>Показывать описания команд</span>
+        </label>
+      </div>
+      <ul class="intro-list">
+        <li><span class="intro-rule removed">Legacy, которое больше не используется, — <strong>удаляем</strong>.</span></li>
+        <li><span class="intro-rule removed">Функциональность уже есть в public API и YDB CLI — <strong>удаляем</strong>.</span></li>
+        <li><span class="intro-rule hidden">Public API уже есть, но команду ещё используют — <strong>скрываем от новых пользователей</strong> и в фоне переводим текущих на public API.</span></li>
+        <li><span class="intro-rule deprecated">Функциональности ещё нет в public API, но она планируется — <strong>пока оставляем как есть</strong>; после её появления начинаем уносить команду из <code>ydbd</code>.</span></li>
+        <li>
+          <span class="intro-rule neutral">Команда нужна, а перевода на public API нет и не предвидится — <strong>не трогаем</strong>.</span>
+          <span class="intro-rule hidden">Или переносим в <code>ydbd admin</code>, сохраняя старый путь скрытым.</span>
+        </li>
+      </ul>
+      <p class="intro-note"><span class="intro-rule added">Зелёным справа показаны новые пути перенесённых команд.</span></p>
+    </div>
+
+    <div class="diff-head" aria-hidden="true">
+      <div>Было</div>
+      <div>Стало</div>
+    </div>
+
+    <section id="diff" class="diff hide-descriptions" aria-label="Изменения структуры команд">
+      <p class="loading">Загрузка…</p>
+    </section>
+  </main>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
