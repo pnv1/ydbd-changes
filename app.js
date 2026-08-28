@@ -1,8 +1,13 @@
 const diffElement = document.querySelector("#diff");
 const descriptionToggle = document.querySelector("#description-toggle");
+const proposalSummary = document.querySelector("#proposal-summary");
+const proposalButtons = [...document.querySelectorAll("[data-proposal]")];
+const targetHeading = document.querySelector("#target-heading");
 
 let proposal;
 let currentState;
+let activeMode = "near-term";
+const proposals = new Map();
 const collapsedPaths = new Set();
 const expandedComments = new Set();
 
@@ -36,7 +41,7 @@ function exactChange(path) {
 }
 
 function inheritedChange(path) {
-  const treeActions = new Set(["remove-tree", "hide-tree", "deprecate-tree", "question"]);
+  const treeActions = new Set(["remove-tree", "hide-tree", "deprecate-tree", "question", "move"]);
   return proposal.changes
     .filter(change => treeActions.has(change.action) && path.startsWith(`${change.path} `))
     .sort((left, right) => right.path.length - left.path.length)[0];
@@ -48,6 +53,7 @@ function markTree(nodes, parentPath = "") {
     return {
       ...node,
       path,
+      sourcePath: node.sourcePath || path,
       change: exactChange(path) || inheritedChange(path),
       children: markTree(node.children || [], path)
     };
@@ -78,6 +84,7 @@ function insertPath(nodes, segments, source, change, parentPath = "") {
   } else {
     node.description = source?.description || "";
     node.aliases = source?.aliases || [];
+    node.sourcePath = source?.sourcePath || source?.path || node.path;
     node.change = { ...change, target: true };
     node.children = cloneMovedChildren(source?.children || [], node.path, change);
     node.synthetic = true;
@@ -90,6 +97,7 @@ function cloneMovedChildren(children, parentPath, change) {
     return {
       ...child,
       path,
+      sourcePath: child.sourcePath || child.path || path,
       change: { ...change, target: true },
       children: cloneMovedChildren(child.children || [], path, change)
     };
@@ -117,6 +125,20 @@ function buildTargetTree(currentTree) {
     insertPath(target, change.targetPath.split(" "), source, change);
   });
 
+  Object.entries(proposal.targetNodes || {}).forEach(([path, metadata]) => {
+    const node = findNode(target, path);
+    if (!node) return;
+    if (metadata.description !== undefined) node.description = metadata.description;
+    if (metadata.aliases !== undefined) node.aliases = metadata.aliases;
+    if (metadata.childOrder) {
+      const order = new Map(metadata.childOrder.map((name, index) => [name, index]));
+      node.children.sort((left, right) =>
+        (order.get(left.name) ?? Number.MAX_SAFE_INTEGER) -
+        (order.get(right.name) ?? Number.MAX_SAFE_INTEGER)
+      );
+    }
+  });
+
   return target;
 }
 
@@ -131,7 +153,7 @@ function flatten(nodes, target, guides = [], root = false, laneKeys = []) {
   visibleNodes.forEach((node, index) => {
     const isLast = index === visibleNodes.length - 1;
     const children = visibleChildren(node, target);
-    const collapseKey = node.change?.action === "move" ? node.change.path : node.path;
+    const collapseKey = node.sourcePath || node.path;
     const collapsed = collapsedPaths.has(collapseKey);
     result.push({
       ...node,
@@ -221,7 +243,7 @@ function commentFor(node, side) {
 }
 
 function commentKey(node, side) {
-  return `${side}:${node.path}`;
+  return `${activeMode}:${side}:${node.path}`;
 }
 
 function renderCommentButton(node, side) {
@@ -388,13 +410,28 @@ function renderDiff(current) {
   }).join("");
 }
 
+function renderActiveMode() {
+  proposal = proposals.get(activeMode);
+  if (!proposal || !currentState) return;
+
+  proposalButtons.forEach(button => {
+    const active = button.dataset.proposal === activeMode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  proposalSummary.textContent = proposal.summary || proposal.principle || "";
+  targetHeading.textContent = proposal.columnLabel || "Предлагаемое состояние";
+  diffElement.dataset.proposal = activeMode;
+  renderDiff(currentState);
+}
+
 diffElement.addEventListener("click", event => {
   const collapseButton = event.target.closest("[data-collapse]");
   if (collapseButton) {
     const path = collapseButton.dataset.collapse;
     if (collapsedPaths.has(path)) collapsedPaths.delete(path);
     else collapsedPaths.add(path);
-    renderDiff(currentState);
+    renderActiveMode();
     return;
   }
 
@@ -403,8 +440,15 @@ diffElement.addEventListener("click", event => {
     const key = button.dataset.comment;
     if (expandedComments.has(key)) expandedComments.delete(key);
     else expandedComments.add(key);
-    renderDiff(currentState);
+    renderActiveMode();
   }
+});
+
+proposalButtons.forEach(button => {
+  button.addEventListener("click", () => {
+    activeMode = button.dataset.proposal;
+    renderActiveMode();
+  });
 });
 
 descriptionToggle.addEventListener("change", () => {
@@ -419,11 +463,16 @@ Promise.all([
   fetch("proposed-state.json").then(response => {
     if (!response.ok) throw new Error("proposed-state.json");
     return response.json();
+  }),
+  fetch("target-state.json").then(response => {
+    if (!response.ok) throw new Error("target-state.json");
+    return response.json();
   })
-]).then(([current, loadedProposal]) => {
-  proposal = loadedProposal;
+]).then(([current, nearTermProposal, targetProposal]) => {
+  proposals.set("near-term", nearTermProposal);
+  proposals.set("target", targetProposal);
   currentState = current;
-  renderDiff(current);
+  renderActiveMode();
 }).catch(error => {
   diffElement.innerHTML = `<p class="loading">Не удалось загрузить ${escapeHtml(error.message)}.</p>`;
 });

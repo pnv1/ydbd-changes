@@ -5,22 +5,23 @@
 ## Файлы
 
 - `current-state.json` — текущее дерево команд из `ydbd -hh`.
-- `proposed-state.json` — решения, открытые вопросы и этапы deprecation.
+- `proposed-state.json` — ближайшие практически выполнимые изменения.
+- `target-state.json` — долгосрочное публичное дерево `ydbd`.
 - `index.html`, `styles.css`, `app.js` — страница сравнения.
 
-Целевое дерево вычисляется автоматически: не нужно поддерживать вторую полную копию дерева вручную.
+Оба правых дерева независимо вычисляются из `current-state.json`: не нужно поддерживать полные копии дерева и целевой режим не зависит от компромиссов ближайшего этапа.
 
 ## Как редактировать предложение
 
-Изменения находятся в массиве `changes` файла `proposed-state.json`:
+Изменения находятся в массивах `changes` файлов `proposed-state.json` и `target-state.json`:
 
 ```json
 {
   "path": "config validate",
   "action": "move",
-  "targetPath": "admin config validate",
+  "targetPath": "blobstorage config validate",
   "decision": "accepted",
-  "replacement": "ydbd admin config validate",
+  "replacement": "ydbd blobstorage config validate",
   "reason": "Почему это изменение нужно"
 }
 ```
@@ -30,7 +31,13 @@
 - `move` — новый видимый путь, старый остаётся скрытым для совместимости;
 - `hide` — скрыть одну команду;
 - `hide-tree` — скрыть команду и всё её поддерево;
+- `remove` — удалить одну команду из предлагаемого публичного дерева;
+- `remove-tree` — удалить команду и всё её поддерево;
+- `deprecate` / `deprecate-tree` — пока оставить, но выделить как будущий deprecated;
+- `note` — оставить без цветового статуса, но добавить комментарий;
 - `question` — оставить видимой и отметить как открытый вопрос.
+
+Объект `targetNodes` задаёт описание и aliases для новых синтетических контейнеров, например `blobstorage (bs)`.
 
 `decision` принимает значения `accepted` и `open`.
 

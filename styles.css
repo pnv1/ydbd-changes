@@ -63,22 +63,31 @@ button { font: inherit; }
   font-size: 13px;
 }
 
-.intro-list {
+.responsibility-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: 6px;
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
   font-size: 12px;
 }
 
-.intro-list li {
+.responsibility-list li {
   min-width: 0;
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 4px;
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+
+.responsibility-list li > code {
+  color: var(--ink);
+  font-weight: 750;
+}
+
+.responsibility-list li > span {
+  color: var(--muted);
 }
 
 .intro-rule {
@@ -96,8 +105,11 @@ button { font: inherit; }
 .intro-rule.added { background: var(--green-bg); }
 .intro-rule.neutral { background: var(--surface-alt); }
 
-.intro-note {
-  margin: 10px 0 0;
+.color-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
   font-size: 11px;
 }
 
@@ -117,6 +129,70 @@ button { font: inherit; }
   height: 14px;
   margin: 0;
   accent-color: var(--focus);
+}
+
+.horizon-switch {
+  padding: 11px 16px 12px;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--surface);
+  font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.horizon-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.segmented-control {
+  width: min(720px, 70%);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-alt);
+}
+
+.horizon-button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.horizon-button:hover { color: var(--ink); }
+
+.horizon-button.is-active {
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--bg) 55%, transparent);
+}
+
+.horizon-button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.proposal-summary {
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .diff-head {
@@ -422,7 +498,8 @@ button { font: inherit; }
 @media (max-width: 720px) {
   .diff-page { width: max-content; min-width: 900px; padding: 8px; }
   body { overflow-x: auto; }
-  .diff-toolbar { position: sticky; left: 8px; width: calc(100vw - 16px); }
+  .diff-toolbar,
+  .horizon-switch { position: sticky; left: 8px; width: calc(100vw - 16px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

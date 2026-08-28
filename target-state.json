@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "id": "target",
+  "title": "Целевая структура команд ydbd",
+  "columnLabel": "Целевое состояние",
+  "summary": "В публичном ydbd остаются запуск сервера и offline-инструменты, которым нужны локальные файлы и диски ноды либо внутренности конкретной сборки сервера. Сетевых команд и корневого admin больше нет; hidden/internal metadata в diff публичного --help не показывается.",
+  "principle": "ydbd не инициирует запросы к работающей YDB: public API принадлежит ydb CLI, а операции с SSH, Kubernetes и внешней инфраструктурой — ydbops.",
+  "targetNodes": {
+    "blobstorage": {
+      "aliases": ["bs"],
+      "description": "Local BlobStorage tools"
+    },
+    "blobstorage pdisk": {
+      "description": "Local PDisk operations",
+      "childOrder": ["info", "format", "obliterate"]
+    },
+    "blobstorage config": {
+      "description": "Local BlobStorage configuration tools"
+    }
+  },
+  "changes": [
+    {
+      "path": "admin",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "ydb CLI, ydbops или hidden/internal tooling — в зависимости от объекта операции",
+      "reason": "В целевом ydbd нет сетевого административного дерева. Offline-исключения вынесены отдельно в blobstorage."
+    },
+    {
+      "path": "admin blobstorage disk",
+      "action": "move",
+      "targetPath": "blobstorage pdisk",
+      "decision": "accepted",
+      "replacement": "ydbd blobstorage pdisk",
+      "reason": "info, format и obliterate работают с локальным PDisk. Старое общее имя disk уточняется до pdisk, а namespace blobstorage оставляет место для других offline-инструментов хранилища."
+    },
+    {
+      "path": "config",
+      "action": "move",
+      "targetPath": "blobstorage config",
+      "decision": "accepted",
+      "replacement": "ydbd blobstorage config validate",
+      "reason": "Текущий validate локально сравнивает два конфига и валидирует изменение static group, поэтому команда относится к BlobStorage offline-инструментам."
+    },
+    {
+      "path": "cms",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "Public API через ydb CLI или эксплуатационные сценарии в ydbops",
+      "reason": "CMS-команды работают с запущенным кластером по сети и не входят в целевую ответственность ydbd."
+    },
+    {
+      "path": "db",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "Public API через ydb CLI",
+      "reason": "Операции над YDB по сети принадлежат ydb CLI. Если public API для отдельной операции ещё нет, сначала появляется API, затем команда уходит из ydbd."
+    },
+    {
+      "path": "discovery",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "ydb discovery",
+      "reason": "Discovery уже доступен через public API и ydb CLI."
+    },
+    {
+      "path": "whoami",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb discovery whoami",
+      "reason": "Команда уже доступна через public API и ydb CLI."
+    }
+  ]
+}

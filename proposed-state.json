@@ -1,7 +1,23 @@
 {
   "version": 1,
-  "title": "Предлагаемая структура команд ydbd",
-  "principle": "В публичном --help остаются server и административные команды, которым действительно нужен ydbd. Старые пути сначала скрываются без поломки сценариев.",
+  "id": "near-term",
+  "title": "Ближайшие изменения структуры команд ydbd",
+  "columnLabel": "Ближайшее состояние",
+  "summary": "Убираем очевидное legacy и команды, уже покрытые public API и YDB CLI. Используемые старые пути временно скрываем, а локальные offline-инструменты сразу переносим в долгоживущую ветку blobstorage.",
+  "principle": "Новые сетевые команды в ydbd не добавляются; промежуточное дерево ydbd admin не создаётся.",
+  "targetNodes": {
+    "blobstorage": {
+      "aliases": ["bs"],
+      "description": "Local BlobStorage tools"
+    },
+    "blobstorage pdisk": {
+      "description": "Local PDisk operations",
+      "childOrder": ["info", "format", "obliterate"]
+    },
+    "blobstorage config": {
+      "description": "Local BlobStorage configuration tools"
+    }
+  },
   "stages": [
     {
       "id": "help",
@@ -26,18 +42,33 @@
   ],
   "changes": [
     {
+      "path": "admin",
+      "action": "deprecate-tree",
+      "decision": "accepted",
+      "replacement": "ydb CLI или ydbops — в зависимости от операции",
+      "reason": "В целевом ydbd корневой ветки admin нет. Пока не все команды готовы к переносу, поэтому оставшиеся команды и контейнеры помечены как будущий deprecated; более конкретные решения для дочерних команд имеют приоритет."
+    },
+    {
+      "path": "admin blobstorage disk",
+      "action": "move",
+      "targetPath": "blobstorage pdisk",
+      "decision": "accepted",
+      "replacement": "ydbd blobstorage pdisk",
+      "reason": "Offline-команды работают с локальным PDisk и остаются в ydbd. Старый путь сохраняется как скрытый совместимый alias; internal metadata-команды переезжают вместе с обработчиком, но по-прежнему не показываются в публичном --help."
+    },
+    {
       "path": "config",
       "action": "hide-tree",
       "decision": "accepted",
-      "reason": "Старый контейнер config скрывается после переноса validate в административное дерево."
+      "reason": "Старый корневой контейнер config скрывается после переноса validate в BlobStorage offline-инструменты."
     },
     {
       "path": "config validate",
       "action": "move",
-      "targetPath": "admin config validate",
+      "targetPath": "blobstorage config validate",
       "decision": "accepted",
-      "replacement": "ydbd admin config validate",
-      "reason": "Локальная административная утилита логичнее находится внутри admin. Старый путь остаётся скрытым совместимым alias."
+      "replacement": "ydbd blobstorage config validate",
+      "reason": "Команда локально сравнивает два конфига и фактически валидирует изменение static group. Старый путь остаётся скрытым совместимым alias."
     },
     {
       "path": "cms",
@@ -51,6 +82,12 @@
       "action": "remove-tree",
       "decision": "accepted",
       "reason": "Очень старое legacy, уже давно не актуально."
+    },
+    {
+      "path": "admin blobstorage config init",
+      "action": "deprecate",
+      "decision": "accepted",
+      "reason": "Сейчас нужен: используется в kubernetes operator и kikimr_slice. В теории функциональность может быть перенесена в public API и ydb CLI, но, возможно, команда всё же нужна и в ydbd — это предстоит решить."
     },
     {
       "path": "admin blobstorage config invoke",
@@ -72,9 +109,10 @@
     },
     {
       "path": "admin database",
-      "action": "note",
+      "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "Со слов @mzinal используется в onprem."
+      "replacement": "Дополнить YDB C++ SDK и добавить tenant-management команды в ydb CLI",
+      "reason": "Со слов @mzinal, используется в onprem. На уровне public gRPC API все 11 leaf-команд покрыты полностью: текущая ветка сама вызывает Ydb.Cms.V1.CmsService. Но в ydb CLI нет ни одной прямой замены. Высокоуровневый C++ SDK тоже требует доработки: отсутствуют RemoveDatabase и DescribeDatabaseOptions, AlterDatabase не предоставляет операции с pools, quotas и units, а CreateDatabase не выставляет прежние options и attributes. Поэтому сначала нужна полноценная CLI-замена."
     },
     {
       "path": "admin debug",
@@ -88,6 +126,12 @@
       "decision": "accepted",
       "replacement": "UI и public API",
       "reason": "Операции с узлами уже доступны через UI и public API, поэтому поддерево удаляется из ydbd."
+    },
+    {
+      "path": "admin tablet",
+      "action": "deprecate-tree",
+      "decision": "accepted",
+      "reason": "Сетевых tablet-команд в целевом ydbd нет. kill, drain и fill уже имеют отдельные решения на удаление; execute и scheme-tx пока остаются на старых путях, но тоже считаются кандидатами на перенос или удаление."
     },
     {
       "path": "admin tablet # kill",
@@ -187,19 +231,17 @@
     },
     {
       "path": "db schema execute",
-      "action": "move",
-      "targetPath": "admin scheme execute",
+      "action": "hide",
       "decision": "accepted",
-      "replacement": "ydbd admin scheme execute",
-      "reason": "Низкоуровневая schema-операция остаётся административной командой. Название scheme согласовано с деревом команд ydb CLI."
+      "replacement": "Пока нет",
+      "reason": "Пока команда продолжает работать только по старому скрытому пути. Если операция станет public API, пользовательское место для неё — ydb CLI, а не новое поддерево ydbd admin."
     },
     {
       "path": "db schema user-attribute",
-      "action": "move",
-      "targetPath": "admin scheme user-attribute",
+      "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "ydbd admin scheme user-attribute",
-      "reason": "Работа с атрибутами произвольных schema-объектов остаётся в административном дереве рядом с другими schema-операциями. Необходимость команды пока под вопросом."
+      "replacement": "Public API и ydb CLI после принятия решения",
+      "reason": "Старый путь пока остаётся скрытым: public API сейчас поддерживает атрибуты только для таблиц, а эта команда работает с произвольными schema-объектами. Необходимость команды пока под вопросом."
     },
     {
       "path": "discovery",
@@ -212,7 +254,7 @@
       "path": "whoami",
       "action": "remove",
       "decision": "accepted",
-      "replacement": "ydb auth whoami",
+      "replacement": "ydb discovery whoami",
       "reason": "Функциональность уже доступна через public API и ydb CLI."
     }
   ]
