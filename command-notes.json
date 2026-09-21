@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "notes": {
+    "admin blobstorage config init": {
+      "text": "Сейчас нужен: используется в kubernetes operator и kikimr_slice. В теории функциональность может быть в public API и ydb CLI, но, возможно, команда нужна и в ydbd — это ещё предстоит решить."
+    },
+    "admin blobstorage config invoke": {
+      "text": "Функциональность планируется перенести в public API и ydb CLI."
+    },
+    "admin blobstorage config propose": {
+      "text": "Очень старое legacy, уже давно не актуально."
+    },
+    "admin blobstorage config propose storage-pools": {
+      "text": "Древнее legacy: предложение конфигурации storage pools для миграции больше не актуально."
+    },
+    "admin blobstorage disk": {
+      "text": "info, format и obliterate нужны: работают с локальным PDisk и остаются в ydbd. Привычное имя disk сохраняем, без переименования в pdisk. Internal metadata-команды по-прежнему не показываются в публичном --help."
+    },
+    "admin blobstorage genconfig static": {
+      "text": "Используется в kikimr_slice. В будущем генерация конфигурации static group должна происходить внутри самого процесса, в distconf. Речь не о переносе этой команды в public API или ydb CLI."
+    },
+    "admin console": {
+      "text": "Есть потребители: NBS [Усенко]. Наверняка будет не нужно после перехода на config v2."
+    },
+    "admin database": {
+      "text": "Со слов @mzinal, используется в onprem. По проверке кода public gRPC API полностью покрывает все 11 leaf-команд: эта ветка сама вызывает Ydb.Cms.V1.CmsService. На момент проверки в ydb CLI нет ни одной прямой замены. Высокоуровневый C++ SDK тоже требует доработки: отсутствуют RemoveDatabase и DescribeDatabaseOptions, AlterDatabase не предоставляет операции с pools, quotas и units, а CreateDatabase не выставляет прежние options и attributes."
+    },
+    "admin debug": {
+      "text": "Нужна только нескольким разработчикам из blobstorage. @alexvru дал добро на скрытие из --help."
+    },
+    "admin node": {
+      "text": "Операции с узлами уже доступны через UI и public API."
+    },
+    "admin tablet # execute": {
+      "text": "DML: выполнение программы над данными конкретной таблетки. Используется при дежурствах, в частности в инструкции по изменению scheme limits. В исходных заметках отмечены сходные сценарии использования с db schema execute; это не означает одинаковую семантику команд.",
+      "links": [
+        {
+          "label": "Инструкция для дежурных: изменение scheme limits (внутренняя ссылка)",
+          "url": "https://docs.yandex-team.ru/ydb-tech/oncall/routine/manuals/change-scheme-limits#actions"
+        }
+      ]
+    },
+    "admin tablet # kill": {
+      "text": "Операция уже доступна через UI и public API."
+    },
+    "admin tablet # scheme-tx": {
+      "text": "DDL: изменение схемы конкретной таблетки."
+    },
+    "admin tablet drain": {
+      "text": "Операция уже доступна через UI и public API."
+    },
+    "admin tablet fill": {
+      "text": "Операция уже доступна через UI и public API."
+    },
+    "cms": {
+      "text": "Предполагается, что эти команды использует только duty infra в облачных скриптах. Нужно обсудить с ними переход на public CMS API."
+    },
+    "config validate": {
+      "text": "Команду добавляли по заказу эксплуатации. Она принимает два полных серверных YAML-конфига (--current и --candidate), а не отдельный конфиг BlobStorage, и локально загружает их через серверный конфигуратор. Затем проверяет изменение static groups в BlobStorageConfig.ServiceSet. Это не полная семантическая валидация всего конфига сервера; сетевых запросов команда не делает."
+    },
+    "db minikql": {
+      "text": "@azevaykin: «Получается, что **ydbd db minikql** можно удалить». Удаляем без замены."
+    },
+    "db schema access": {
+      "text": "Функциональность уже покрыта public API и ydb CLI: ydb scheme permissions."
+    },
+    "db schema chown": {
+      "text": "Функциональность уже покрыта public API и ydb CLI: ydb scheme permissions chown."
+    },
+    "db schema describe": {
+      "text": "Функциональность уже покрыта public API и ydb CLI: ydb scheme describe."
+    },
+    "db schema drop": {
+      "text": "Функциональность уже покрыта public API и ydb CLI. Замена зависит от типа объекта: ydb scheme rmdir / ydb table drop."
+    },
+    "db schema execute": {
+      "text": "@nilnaz: ещё может быть нужна при инцидентах. Прямой public API / CLI-замены пока нет."
+    },
+    "db schema init": {
+      "text": "По исходным заметкам должна быть legacy; использование выпиливали в рамках KIKIMR-12073. В предложении удаляется без замены.",
+      "links": [
+        {
+          "label": "KIKIMR-12073 (внутренняя ссылка)",
+          "url": "https://st.yandex-team.ru/KIKIMR-12073"
+        }
+      ]
+    },
+    "db schema ls": {
+      "text": "Функциональность уже покрыта public API и ydb CLI: ydb scheme ls."
+    },
+    "db schema mkdir": {
+      "text": "Функциональность уже покрыта public API и ydb CLI: ydb scheme mkdir."
+    },
+    "db schema table": {
+      "text": "Функциональность уже покрыта public API и ydb CLI: ydb table."
+    },
+    "db schema user-attribute": {
+      "text": "Internal-команда работает с произвольными schema-объектами, а public API сейчас поддерживает атрибуты только для таблиц. Нужна ли такая возможность для всех объектов и нужна ли сама команда — пока под вопросом."
+    },
+    "discovery": {
+      "text": "Функциональность уже доступна через public Discovery API и ydb discovery."
+    },
+    "whoami": {
+      "text": "Функциональность уже доступна через public API и ydb CLI: ydb discovery whoami."
+    }
+  }
+}

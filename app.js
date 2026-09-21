@@ -6,6 +6,7 @@ const targetHeading = document.querySelector("#target-heading");
 
 let proposal;
 let currentState;
+let commandNotes = {};
 let activeMode = "near-term";
 const proposals = new Map();
 const collapsedPaths = new Set();
@@ -235,11 +236,37 @@ function lcsDiff(left, right) {
 
 function commentFor(node, side) {
   if (!node) return null;
-  if (node.change?.action === "move") {
-    return side === "after" && node.change.targetPath === node.path ? node.change : null;
-  }
-  if (side === "before" && node.change?.path === node.path) return node.change;
-  return null;
+  const context = commandNotes[node.sourcePath || node.path];
+  const moved = node.change?.action === "move";
+  // Keep a single comment on the relevant side; moves carry their context
+  // to the new path. Facts do not participate in tree visibility or coloring.
+  if (side !== (moved ? "after" : "before")) return null;
+  const ownChange = moved
+    ? node.change.targetPath === node.path
+    : node.change?.path === node.path;
+  if (!context && !ownChange) return null;
+
+  return {
+    ...(node.change || { action: "note" }),
+    context: context?.text,
+    links: context?.links || [],
+    inheritedFrom: !ownChange ? node.change?.path : null
+  };
+}
+
+function renderCommentLinks(links) {
+  const items = links.flatMap(link => {
+    // Notes are editable data, not HTML. Never turn arbitrary protocols into
+    // clickable links (even if the label and URL were correctly escaped).
+    try {
+      const url = new URL(link.url);
+      if (!["https:", "http:"].includes(url.protocol)) return [];
+      return [`<li><a href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || url.href)}</a></li>`];
+    } catch {
+      return [];
+    }
+  });
+  return items.length ? `<ul class="inline-comment-links">${items.join("")}</ul>` : "";
 }
 
 function commentKey(node, side) {
@@ -269,7 +296,16 @@ function renderInlineCommentCell(node, side) {
   }
 
   const { tone, status } = commentPresentation(comment, side);
-  const path = comment.action === "move" ? `${comment.path} → ${comment.targetPath}` : node.path;
+  const path = comment.action === "move" ? `${node.sourcePath} → ${node.path}` : node.path;
+  const context = comment.context
+    ? `<p class="inline-comment-context">${formatComment(comment.context)}</p>`
+    : "";
+  const scope = comment.inheritedFrom
+    ? ` · для ветки ${comment.inheritedFrom}`
+    : "";
+  const reason = comment.reason
+    ? `<p class="inline-comment-text"><span class="inline-comment-decision">${activeMode === "target" ? "Целевое состояние" : "Ближайший этап"}${escapeHtml(scope)}:</span> ${formatComment(comment.reason)}</p>`
+    : "";
   const replacement = comment.replacement
     ? `<p class="inline-comment-replacement">Замена: ${escapeHtml(comment.replacement)}</p>`
     : "";
@@ -279,7 +315,9 @@ function renderInlineCommentCell(node, side) {
       <article class="inline-comment tone-${tone}">
         <span class="inline-comment-status">${status}</span>
         <h3 class="inline-comment-path">${escapeHtml(path)}</h3>
-        <p class="inline-comment-text">${formatComment(comment.reason)}</p>
+        ${context}
+        ${renderCommentLinks(comment.links)}
+        ${reason}
         ${replacement}
       </article>
     </div>`;
@@ -456,22 +494,27 @@ descriptionToggle.addEventListener("change", () => {
 });
 
 Promise.all([
-  fetch("current-state.json").then(response => {
+  fetch("current-state.json", { cache: "no-cache" }).then(response => {
     if (!response.ok) throw new Error("current-state.json");
     return response.json();
   }),
-  fetch("proposed-state.json").then(response => {
+  fetch("proposed-state.json", { cache: "no-cache" }).then(response => {
     if (!response.ok) throw new Error("proposed-state.json");
     return response.json();
   }),
-  fetch("target-state.json").then(response => {
+  fetch("target-state.json", { cache: "no-cache" }).then(response => {
     if (!response.ok) throw new Error("target-state.json");
     return response.json();
+  }),
+  fetch("command-notes.json", { cache: "no-cache" }).then(response => {
+    if (!response.ok) throw new Error("command-notes.json");
+    return response.json();
   })
-]).then(([current, nearTermProposal, targetProposal]) => {
+]).then(([current, nearTermProposal, targetProposal, notes]) => {
   proposals.set("near-term", nearTermProposal);
   proposals.set("target", targetProposal);
   currentState = current;
+  commandNotes = notes.notes;
   renderActiveMode();
 }).catch(error => {
   diffElement.innerHTML = `<p class="loading">Не удалось загрузить ${escapeHtml(error.message)}.</p>`;

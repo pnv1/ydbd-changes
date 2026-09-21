@@ -47,70 +47,70 @@
       "action": "deprecate-tree",
       "decision": "accepted",
       "replacement": "Позже: ydbd blobstorage disk",
-      "reason": "info, format и obliterate работают с локальным PDisk и остаются в ydbd. Жёлтый означает будущий отказ от старого пути, а не от функциональности: перенос откладываем до очистки видимого поддерева BlobStorage. Имя disk сохраняем, без переименования в pdisk; старый путь затем останется скрытым совместимым alias. Internal metadata-команды по-прежнему не показываются в публичном --help."
+      "reason": "Жёлтый означает будущий отказ от старого пути, а не от функциональности: перенос откладываем до очистки видимого поддерева BlobStorage. Старый путь затем останется скрытым совместимым alias."
     },
     {
       "path": "config validate",
       "action": "note",
       "decision": "accepted",
-      "reason": "Сохраняем ydbd config validate в корне. Команда принимает два полных серверных YAML-конфига (--current и --candidate), а не отдельный конфиг BlobStorage, и локально загружает их через серверный конфигуратор. Затем проверяет изменение static groups в BlobStorageConfig.ServiceSet. Это не полная семантическая валидация всего конфига сервера; сетевых запросов команда не делает."
+      "reason": "Сохраняем ydbd config validate в корне."
     },
     {
       "path": "cms",
       "action": "hide-tree",
       "decision": "accepted",
       "replacement": "Public CMS API",
-      "reason": "Предполагается, что эти команды использует только duty infra в облачных скриптах. Нужно обсудить с командой duty infra переход на public API; до этого всё поддерево остаётся доступным, но скрытым из --help."
+      "reason": "Скрываем всё поддерево из --help; до перехода текущих пользователей на public API старые команды продолжают работать."
     },
     {
       "path": "admin blobstorage config propose",
       "action": "remove-tree",
       "decision": "accepted",
-      "reason": "Очень старое legacy, уже давно не актуально."
+      "reason": "Удаляем устаревшее поддерево без замены."
     },
     {
       "path": "admin blobstorage config init",
       "action": "deprecate",
       "decision": "accepted",
-      "reason": "Сейчас нужен: используется в kubernetes operator и kikimr_slice. В теории функциональность может быть перенесена в public API и ydb CLI, но, возможно, команда всё же нужна и в ydbd — это предстоит решить."
+      "reason": "Пока оставляем видимой и помечаем как кандидата на последующий перенос. Отсутствие в целевом дереве предварительное: окончательное место команды ещё нужно согласовать."
     },
     {
       "path": "admin blobstorage config invoke",
       "action": "deprecate",
       "decision": "accepted",
-      "reason": "Команда пока остаётся в --help, но в будущем её функциональность планируется перенести в public API и ydb CLI."
+      "reason": "Оставляем в --help до появления полноценной замены в public API и ydb CLI."
     },
     {
       "path": "admin blobstorage genconfig",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "Команда пока остаётся в --help вместе с подкомандами, но в будущем её функциональность планируется перенести в public API и ydb CLI."
+      "reason": "Пока сохраняем вместе с static: потребитель ещё использует генератор. Убирать его можно после переноса генерации внутрь процесса, в distconf, а не после появления новой CLI-команды."
     },
     {
       "path": "admin console",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "Наверняка будет не нужно после перехода на config v2."
+      "reason": "Пока оставляем поддерево видимым. Отказ от него согласуем с потребителями при переходе на config v2."
     },
     {
       "path": "admin database",
       "action": "deprecate-tree",
       "decision": "accepted",
       "replacement": "Дополнить YDB C++ SDK и добавить tenant-management команды в ydb CLI",
-      "reason": "Со слов @mzinal, используется в onprem. На уровне public gRPC API все 11 leaf-команд покрыты полностью: текущая ветка сама вызывает Ydb.Cms.V1.CmsService. Но в ydb CLI нет ни одной прямой замены. Высокоуровневый C++ SDK тоже требует доработки: отсутствуют RemoveDatabase и DescribeDatabaseOptions, AlterDatabase не предоставляет операции с pools, quotas и units, а CreateDatabase не выставляет прежние options и attributes. Поэтому сначала нужна полноценная CLI-замена."
+      "reason": "Сначала дополняем SDK и реализуем полноценную замену в YDB CLI; до этого поддерево остаётся видимым и рабочим."
     },
     {
       "path": "admin debug",
       "action": "hide-tree",
       "decision": "accepted",
-      "reason": "Нужна только нескольким разработчикам из blobstorage. @alexvru дал добро на скрытие из --help."
+      "reason": "Скрываем поддерево из --help, сохраняя доступ для текущих пользователей."
     },
     {
       "path": "admin node",
       "action": "remove-tree",
       "decision": "accepted",
       "replacement": "UI и public API",
-      "reason": "Операции с узлами уже доступны через UI и public API, поэтому поддерево удаляется из ydbd."
+      "reason": "Убираем поддерево из публичного ydbd; необходимые отсутствующие CLI-обёртки добавляем поверх существующего public API."
     },
     {
       "path": "admin tablet",
@@ -123,21 +123,21 @@
       "action": "remove",
       "decision": "accepted",
       "replacement": "UI и public API",
-      "reason": "Операция уже доступна через UI и public API."
+      "reason": "Убираем команду из публичного ydbd; вместо неё используются существующие UI и public API."
     },
     {
       "path": "admin tablet drain",
       "action": "remove",
       "decision": "accepted",
       "replacement": "UI и public API",
-      "reason": "Операция уже доступна через UI и public API."
+      "reason": "Убираем команду из публичного ydbd; вместо неё используются существующие UI и public API."
     },
     {
       "path": "admin tablet fill",
       "action": "remove",
       "decision": "accepted",
       "replacement": "UI и public API",
-      "reason": "Операция уже доступна через UI и public API."
+      "reason": "Убираем команду из публичного ydbd; вместо неё используются существующие UI и public API."
     },
     {
       "path": "db",
@@ -149,14 +149,14 @@
       "path": "db schema",
       "action": "hide-tree",
       "decision": "accepted",
-      "reason": "Контейнер schema скрывается: часть его команд удаляется, а execute и user-attribute временно продолжают работать по старым скрытым путям после переноса."
+      "reason": "Контейнер schema скрывается: часть его команд удаляется, а execute и user-attribute временно продолжают работать по старым скрытым путям. Нового поддерева ydbd admin scheme не создаём."
     },
     {
       "path": "db minikql",
       "action": "remove",
       "decision": "accepted",
       "replacement": "Нет",
-      "reason": "@azevaykin: «Получается, что **ydbd db minikql** можно удалить»."
+      "reason": "Удаляем без замены; переноса функциональности в public API или YDB CLI не требуется."
     },
     {
       "path": "db schema access",
@@ -226,7 +226,7 @@
       "action": "hide-tree",
       "decision": "accepted",
       "replacement": "Public API и ydb CLI после принятия решения",
-      "reason": "Старый путь пока остаётся скрытым: public API сейчас поддерживает атрибуты только для таблиц, а эта команда работает с произвольными schema-объектами. Необходимость команды пока под вопросом."
+      "reason": "Старый путь пока остаётся скрытым. Сначала выясняем необходимость функциональности: если она нужна, добавляем недостающее в public API и YDB CLI; иначе удаляем без замены."
     },
     {
       "path": "discovery",

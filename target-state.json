@@ -29,13 +29,41 @@
       "targetPath": "blobstorage disk",
       "decision": "accepted",
       "replacement": "ydbd blobstorage disk",
-      "reason": "info, format и obliterate работают с локальным PDisk. Переносим ветку в корень только после того, как в admin blobstorage останутся видимыми только целевые offline-команды. Меняется лишь префикс admin bs → bs: привычное имя disk сохраняем, старые пути оставляем скрытыми для совместимости. BlobStorage оставляет место и для других offline-инструментов хранилища; internal metadata остаётся скрытым."
+      "reason": "Переносим ветку в корень только после того, как в admin blobstorage останутся видимыми только целевые offline-команды. Меняется лишь префикс admin bs → bs; старые пути оставляем скрытыми для совместимости. BlobStorage оставляет место и для других offline-инструментов хранилища."
+    },
+    {
+      "path": "admin blobstorage config propose",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "Нет",
+      "reason": "Удаляем устаревшее поддерево без замены."
+    },
+    {
+      "path": "admin blobstorage config init",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "Окончательное место ещё не определено",
+      "reason": "В текущем варианте цели команда отсутствует, но это предварительное решение: нужно проверить сценарии пользователей и определить, достаточно ли public API / YDB CLI или требуется сохранить локальную команду в ydbd. До решения и появления нужной замены удалять её нельзя."
+    },
+    {
+      "path": "admin blobstorage genconfig",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "Генерация внутри процесса (distconf)",
+      "reason": "Убираем генератор только после переноса генерации static group в distconf и перехода потребителей. Отдельной замены в public API или YDB CLI не планируется."
+    },
+    {
+      "path": "admin console",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "Переход на config v2",
+      "reason": "Убираем поддерево после перехода потребителей на config v2 и подтверждения, что старые команды больше не нужны."
     },
     {
       "path": "config validate",
       "action": "note",
       "decision": "accepted",
-      "reason": "Сохраняем ydbd config validate в корне. Команда принимает два полных серверных YAML-конфига (--current и --candidate), а не отдельный конфиг BlobStorage, и локально загружает их через серверный конфигуратор. Затем проверяет изменение static groups в BlobStorageConfig.ServiceSet. Это не полная семантическая валидация всего конфига сервера; сетевых запросов команда не делает."
+      "reason": "Сохраняем ydbd config validate в корне."
     },
     {
       "path": "cms",
@@ -49,7 +77,35 @@
       "action": "remove-tree",
       "decision": "accepted",
       "replacement": "Public API через ydb CLI",
-      "reason": "Операции над YDB по сети принадлежат ydb CLI. Если public API для отдельной операции ещё нет, сначала появляется API, затем команда уходит из ydbd."
+      "reason": "Нужные операции над YDB по сети принадлежат ydb CLI: для них сначала появляется недостающий public API и CLI-замена. Неиспользуемое legacy удаляется без замены; частные решения показаны у соответствующих команд."
+    },
+    {
+      "path": "db minikql",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "Нет",
+      "reason": "Удаляем без замены; переноса функциональности в public API или YDB CLI не требуется."
+    },
+    {
+      "path": "db schema init",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "Нет",
+      "reason": "Удаляем legacy без замены."
+    },
+    {
+      "path": "db schema execute",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "Пока нет",
+      "reason": "В целевом публичном ydbd команды нет. До прекращения поддержки нужно выяснить потребности дежурных: если операция нужна, сначала предоставить необходимую возможность через public API и YDB CLI."
+    },
+    {
+      "path": "db schema user-attribute",
+      "action": "remove-tree",
+      "decision": "accepted",
+      "replacement": "Public API и YDB CLI, если необходимость подтвердится",
+      "reason": "Команда отсутствует в целевом публичном ydbd. Если атрибуты произвольных объектов нужны, сначала добавляем недостающее в public API и YDB CLI; иначе удаляем без замены."
     },
     {
       "path": "discovery",
