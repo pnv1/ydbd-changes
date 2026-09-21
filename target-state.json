@@ -3,19 +3,16 @@
   "id": "target",
   "title": "Целевая структура команд ydbd",
   "columnLabel": "Целевое состояние",
-  "summary": "В публичном ydbd остаются запуск сервера и offline-инструменты, которым нужны локальные файлы и диски ноды либо внутренности конкретной сборки сервера. Сетевых команд и корневого admin больше нет; hidden/internal metadata в diff публичного --help не показывается.",
+  "summary": "В публичном ydbd остаются server, config validate и blobstorage (bs) disk. BlobStorage переносится в корень после очистки его видимого поддерева; привычное имя disk сохраняется. Сетевых команд и корневого admin больше нет; hidden/internal metadata в diff публичного --help не показывается.",
   "principle": "ydbd не инициирует запросы к работающей YDB: public API принадлежит ydb CLI, а операции с SSH, Kubernetes и внешней инфраструктурой — ydbops.",
   "targetNodes": {
     "blobstorage": {
       "aliases": ["bs"],
       "description": "Local BlobStorage tools"
     },
-    "blobstorage pdisk": {
+    "blobstorage disk": {
       "description": "Local PDisk operations",
       "childOrder": ["info", "format", "obliterate"]
-    },
-    "blobstorage config": {
-      "description": "Local BlobStorage configuration tools"
     }
   },
   "changes": [
@@ -29,18 +26,16 @@
     {
       "path": "admin blobstorage disk",
       "action": "move",
-      "targetPath": "blobstorage pdisk",
+      "targetPath": "blobstorage disk",
       "decision": "accepted",
-      "replacement": "ydbd blobstorage pdisk",
-      "reason": "info, format и obliterate работают с локальным PDisk. Старое общее имя disk уточняется до pdisk, а namespace blobstorage оставляет место для других offline-инструментов хранилища."
+      "replacement": "ydbd blobstorage disk",
+      "reason": "info, format и obliterate работают с локальным PDisk. Переносим ветку в корень только после того, как в admin blobstorage останутся видимыми только целевые offline-команды. Меняется лишь префикс admin bs → bs: привычное имя disk сохраняем, старые пути оставляем скрытыми для совместимости. BlobStorage оставляет место и для других offline-инструментов хранилища; internal metadata остаётся скрытым."
     },
     {
-      "path": "config",
-      "action": "move",
-      "targetPath": "blobstorage config",
+      "path": "config validate",
+      "action": "note",
       "decision": "accepted",
-      "replacement": "ydbd blobstorage config validate",
-      "reason": "Текущий validate локально сравнивает два конфига и валидирует изменение static group, поэтому команда относится к BlobStorage offline-инструментам."
+      "reason": "Сохраняем ydbd config validate в корне. Команда принимает два полных серверных YAML-конфига (--current и --candidate), а не отдельный конфиг BlobStorage, и локально загружает их через серверный конфигуратор. Затем проверяет изменение static groups в BlobStorageConfig.ServiceSet. Это не полная семантическая валидация всего конфига сервера; сетевых запросов команда не делает."
     },
     {
       "path": "cms",

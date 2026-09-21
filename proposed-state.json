@@ -3,21 +3,9 @@
   "id": "near-term",
   "title": "Ближайшие изменения структуры команд ydbd",
   "columnLabel": "Ближайшее состояние",
-  "summary": "Убираем очевидное legacy и команды, уже покрытые public API и YDB CLI. Используемые старые пути временно скрываем, а локальные offline-инструменты сразу переносим в долгоживущую ветку blobstorage.",
-  "principle": "Новые сетевые команды в ydbd не добавляются; промежуточное дерево ydbd admin не создаётся.",
-  "targetNodes": {
-    "blobstorage": {
-      "aliases": ["bs"],
-      "description": "Local BlobStorage tools"
-    },
-    "blobstorage pdisk": {
-      "description": "Local PDisk operations",
-      "childOrder": ["info", "format", "obliterate"]
-    },
-    "blobstorage config": {
-      "description": "Local BlobStorage configuration tools"
-    }
-  },
+  "summary": "Убираем очевидное legacy и команды, уже покрытые public API и YDB CLI. BlobStorage пока остаётся в admin без дублирующей ветки в корне: переносим её, когда в ней останутся видимыми только целевые offline-команды. Имя disk и путь ydbd config validate сохраняем.",
+  "principle": "Новые сетевые команды в ydbd не добавляются. Перенос BlobStorage не требует удаления скрытых совместимых путей или остальных веток admin.",
+  "targetNodes": {},
   "stages": [
     {
       "id": "help",
@@ -49,26 +37,23 @@
       "reason": "В целевом ydbd корневой ветки admin нет. Пока не все команды готовы к переносу, поэтому оставшиеся команды и контейнеры помечены как будущий deprecated; более конкретные решения для дочерних команд имеют приоритет."
     },
     {
-      "path": "admin blobstorage disk",
-      "action": "move",
-      "targetPath": "blobstorage pdisk",
+      "path": "admin blobstorage",
+      "action": "deprecate-tree",
       "decision": "accepted",
-      "replacement": "ydbd blobstorage pdisk",
-      "reason": "Offline-команды работают с локальным PDisk и остаются в ydbd. Старый путь сохраняется как скрытый совместимый alias; internal metadata-команды переезжают вместе с обработчиком, но по-прежнему не показываются в публичном --help."
+      "reason": "Пока сохраняем одну видимую ветку BlobStorage на старом месте, без дублирования и разделения команд между admin blobstorage и корневым blobstorage. Когда здесь останутся видимыми только целевые offline-команды, переносим их в корневой blobstorage (bs), сохраняя старые пути скрытыми для совместимости. Ждать удаления этих скрытых путей или остальных веток admin не нужно."
     },
     {
-      "path": "config",
-      "action": "hide-tree",
+      "path": "admin blobstorage disk",
+      "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "Старый корневой контейнер config скрывается после переноса validate в BlobStorage offline-инструменты."
+      "replacement": "Позже: ydbd blobstorage disk",
+      "reason": "info, format и obliterate работают с локальным PDisk и остаются в ydbd. Жёлтый означает будущий отказ от старого пути, а не от функциональности: перенос откладываем до очистки видимого поддерева BlobStorage. Имя disk сохраняем, без переименования в pdisk; старый путь затем останется скрытым совместимым alias. Internal metadata-команды по-прежнему не показываются в публичном --help."
     },
     {
       "path": "config validate",
-      "action": "move",
-      "targetPath": "blobstorage config validate",
+      "action": "note",
       "decision": "accepted",
-      "replacement": "ydbd blobstorage config validate",
-      "reason": "Команда локально сравнивает два конфига и фактически валидирует изменение static group. Старый путь остаётся скрытым совместимым alias."
+      "reason": "Сохраняем ydbd config validate в корне. Команда принимает два полных серверных YAML-конфига (--current и --candidate), а не отдельный конфиг BlobStorage, и локально загружает их через серверный конфигуратор. Затем проверяет изменение static groups в BlobStorageConfig.ServiceSet. Это не полная семантическая валидация всего конфига сервера; сетевых запросов команда не делает."
     },
     {
       "path": "cms",

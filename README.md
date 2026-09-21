@@ -13,17 +13,19 @@
 
 Оба правых дерева независимо вычисляются из `current-state.json`: не нужно поддерживать полные копии дерева и целевой режим не зависит от компромиссов ближайшего этапа.
 
+В ближайшем состоянии BlobStorage остаётся в `admin`. Перенос в корень показан только в целевом режиме: он выполняется, когда в старой ветке останутся видимыми только целевые offline-команды, без ожидания удаления скрытых совместимых путей или остальных веток `admin`. Имя `disk` и корневой путь `config validate` сохраняются.
+
 ## Как редактировать предложение
 
 Изменения находятся в массивах `changes` файлов `proposed-state.json` и `target-state.json`:
 
 ```json
 {
-  "path": "config validate",
+  "path": "admin blobstorage disk",
   "action": "move",
-  "targetPath": "blobstorage config validate",
+  "targetPath": "blobstorage disk",
   "decision": "accepted",
-  "replacement": "ydbd blobstorage config validate",
+  "replacement": "ydbd blobstorage disk",
   "reason": "Почему это изменение нужно"
 }
 ```
