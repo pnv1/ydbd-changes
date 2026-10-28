@@ -3,9 +3,14 @@
   "id": "target",
   "title": "Целевая структура команд ydbd",
   "columnLabel": "Целевое состояние",
-  "summary": "В публичном ydbd остаются server, config validate и blobstorage (bs) disk. BlobStorage переносится в корень после очистки его видимого поддерева; привычное имя disk сохраняется. Сетевых команд и корневого admin больше нет; hidden/internal metadata в diff публичного --help не показывается.",
-  "principle": "ydbd не инициирует запросы к работающей YDB: public API принадлежит ydb CLI, а операции с SSH, Kubernetes и внешней инфраструктурой — ydbops.",
+  "summary": "Четыре корневые команды: server, client, config и blobstorage (bs). client — всё общее дерево YDB CLI, включая admin; оно показано одной строкой. Корневого admin больше нет. config validate и bs disk остаются локальными; имя disk сохраняется. Это целевое публичное дерево, не уже реализованные изменения.",
+  "principle": "Клиентские операции реализуются один раз в YDB CLI и доступны как ydb … и ydbd client …. Вне client — запуск сервера и локальные инструменты; ydbops продолжает работать с внешней инфраструктурой.",
+  "rootOrder": ["server", "client", "config", "blobstorage"],
   "targetNodes": {
+    "client": {
+      "description": "YDB CLI (shared implementation)",
+      "subtreeSummary": "полное дерево YDB CLI, включая admin"
+    },
     "blobstorage": {
       "aliases": ["bs"],
       "description": "Local BlobStorage tools"
@@ -17,11 +22,17 @@
   },
   "changes": [
     {
+      "path": "client",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Одна реализация клиентских команд доступна как ydb … и ydbd client …; например, ydbd client discovery whoami. ydbd client admin сохраняется, а старый корневой ydbd admin уходит. Опции подключения задаются после client. Профили общие с ydb; legacy-профили остаются только у старых команд и не получают приоритета в client. Самообновление и проверка обновлений встроенного клиента отключены. Версия встроенного CLI привязана к сборке сервера, standalone ydb обновляется независимо. Здесь общее поддерево показано укрупнённо, без ручного копирования всех команд."
+    },
+    {
       "path": "admin",
       "action": "remove-tree",
       "decision": "accepted",
-      "replacement": "ydb CLI, ydbops или hidden/internal tooling — в зависимости от объекта операции",
-      "reason": "В целевом ydbd нет сетевого административного дерева. Offline-исключения вынесены отдельно в blobstorage."
+      "replacement": "Общий YDB CLI: ydb … / ydbd client …; локальные дисковые операции — ydbd bs disk",
+      "reason": "Убираем старую корневую ветку admin, но не административные операции вообще: нужные клиентские возможности реализуются в общем YDB CLI, включая ydbd client admin. Это не механическое перенаправление всего старого admin. Локальные дисковые команды вынесены в blobstorage; legacy и утратившие необходимость инструменты удаляются по своим условиям."
     },
     {
       "path": "admin blobstorage disk",
@@ -42,8 +53,8 @@
       "path": "admin blobstorage config init",
       "action": "remove",
       "decision": "accepted",
-      "replacement": "Окончательное место ещё не определено",
-      "reason": "В текущем варианте цели команда отсутствует, но это предварительное решение: нужно проверить сценарии пользователей и определить, достаточно ли public API / YDB CLI или требуется сохранить локальную команду в ydbd. До решения и появления нужной замены удалять её нельзя."
+      "replacement": "Public API и общий YDB CLI; точный путь ещё не согласован",
+      "reason": "init применяет конфигурацию к BSController по сети, поэтому не остаётся среди локальных корневых инструментов. До переноса нужно покрыть сценарии kubernetes operator и kikimr_slice в public API и общем YDB CLI. Даже --dry-run отправляет запрос с rollback, а не выполняет только локальную проверку."
     },
     {
       "path": "admin blobstorage genconfig",
@@ -69,15 +80,15 @@
       "path": "cms",
       "action": "remove-tree",
       "decision": "accepted",
-      "replacement": "Public API через ydb CLI или эксплуатационные сценарии в ydbops",
-      "reason": "CMS-команды работают с запущенным кластером по сети и не входят в целевую ответственность ydbd."
+      "replacement": "Public API через общий YDB CLI либо эксплуатационные сценарии потребителей",
+      "reason": "Старая корневая ветка cms исчезает после перехода потребителей. Нужная работа с YDB через API относится к общему клиенту ydb / ydbd client, а не к отдельной сетевой ветке ydbd. Наличие полной замены и переход текущих пользователей проверяются до отключения."
     },
     {
       "path": "db",
       "action": "remove-tree",
       "decision": "accepted",
-      "replacement": "Public API через ydb CLI",
-      "reason": "Нужные операции над YDB по сети принадлежат ydb CLI: для них сначала появляется недостающий public API и CLI-замена. Неиспользуемое legacy удаляется без замены; частные решения показаны у соответствующих команд."
+      "replacement": "Public API через ydb … / ydbd client …",
+      "reason": "Нужные операции над YDB по сети реализуются в общем YDB CLI: для них сначала появляется недостающий public API и CLI-замена. Для отключения старого пути проверяем наличие замены во встроенном клиенте соответствующей сборки, а не только в последнем standalone ydb. Неиспользуемое legacy удаляется без замены; частные решения показаны у соответствующих команд."
     },
     {
       "path": "db minikql",
@@ -98,28 +109,28 @@
       "action": "remove",
       "decision": "accepted",
       "replacement": "Пока нет",
-      "reason": "В целевом публичном ydbd команды нет. До прекращения поддержки нужно выяснить потребности дежурных: если операция нужна, сначала предоставить необходимую возможность через public API и YDB CLI."
+      "reason": "В целевом публичном дереве нет старого пути db schema execute. До прекращения поддержки нужно выяснить потребности дежурных: если операция нужна, сначала предоставить её через public API и общий YDB CLI (ydb / ydbd client). Новый временный путь ydbd admin scheme не создаём."
     },
     {
       "path": "db schema user-attribute",
       "action": "remove-tree",
       "decision": "accepted",
       "replacement": "Public API и YDB CLI, если необходимость подтвердится",
-      "reason": "Команда отсутствует в целевом публичном ydbd. Если атрибуты произвольных объектов нужны, сначала добавляем недостающее в public API и YDB CLI; иначе удаляем без замены."
+      "reason": "Старый путь отсутствует в целевом публичном дереве. Если атрибуты произвольных объектов нужны, сначала добавляем недостающее в public API и общий YDB CLI (ydb / ydbd client); иначе удаляем без замены."
     },
     {
       "path": "discovery",
       "action": "remove-tree",
       "decision": "accepted",
-      "replacement": "ydb discovery",
-      "reason": "Discovery уже доступен через public API и ydb CLI."
+      "replacement": "ydb discovery / ydbd client discovery",
+      "reason": "Discovery уже доступен в standalone ydb. После встраивания того же CLI он доступен и через ydbd client discovery; старую корневую ветку discovery выводим из эксплуатации по общим этапам."
     },
     {
       "path": "whoami",
       "action": "remove",
       "decision": "accepted",
-      "replacement": "ydb discovery whoami",
-      "reason": "Команда уже доступна через public API и ydb CLI."
+      "replacement": "ydb discovery whoami / ydbd client discovery whoami",
+      "reason": "Команда уже доступна в standalone ydb. После встраивания общего CLI замена есть и в том же бинарнике: ydbd client discovery whoami. Старый путь whoami выводим из эксплуатации по общим этапам."
     }
   ]
 }

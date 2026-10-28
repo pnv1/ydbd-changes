@@ -121,9 +121,13 @@ function hasVisibleTarget(node) {
 function buildTargetTree(currentTree) {
   const target = markTree(cloneTree(currentTree));
 
-  proposal.changes.filter(change => change.action === "move").forEach(change => {
-    const source = findNode(currentTree, change.path);
-    insertPath(target, change.targetPath.split(" "), source, change);
+  proposal.changes.filter(change => change.decision === "accepted").forEach(change => {
+    if (change.action === "move") {
+      const source = findNode(currentTree, change.path);
+      insertPath(target, change.targetPath.split(" "), source, change);
+    } else if (change.action === "add") {
+      insertPath(target, change.path.split(" "), null, change);
+    }
   });
 
   Object.entries(proposal.targetNodes || {}).forEach(([path, metadata]) => {
@@ -131,6 +135,7 @@ function buildTargetTree(currentTree) {
     if (!node) return;
     if (metadata.description !== undefined) node.description = metadata.description;
     if (metadata.aliases !== undefined) node.aliases = metadata.aliases;
+    if (metadata.subtreeSummary !== undefined) node.subtreeSummary = metadata.subtreeSummary;
     if (metadata.childOrder) {
       const order = new Map(metadata.childOrder.map((name, index) => [name, index]));
       node.children.sort((left, right) =>
@@ -139,6 +144,14 @@ function buildTargetTree(currentTree) {
       );
     }
   });
+
+  if (proposal.rootOrder) {
+    const order = new Map(proposal.rootOrder.map((name, index) => [name, index]));
+    target.sort((left, right) =>
+      (order.get(left.name) ?? Number.MAX_SAFE_INTEGER) -
+      (order.get(right.name) ?? Number.MAX_SAFE_INTEGER)
+    );
+  }
 
   return target;
 }
@@ -238,9 +251,10 @@ function commentFor(node, side) {
   if (!node) return null;
   const context = commandNotes[node.sourcePath || node.path];
   const moved = node.change?.action === "move";
+  const added = node.change?.action === "add";
   // Keep a single comment on the relevant side; moves carry their context
   // to the new path. Facts do not participate in tree visibility or coloring.
-  if (side !== (moved ? "after" : "before")) return null;
+  if (side !== (moved || added ? "after" : "before")) return null;
   const ownChange = moved
     ? node.change.targetPath === node.path
     : node.change?.path === node.path;
@@ -282,6 +296,7 @@ function renderCommentButton(node, side) {
 }
 
 function commentPresentation(comment, side) {
+  if (comment.action === "add") return { tone: "added", status: "Новое поддерево" };
   if (comment.action === "move") return { tone: side === "after" ? "added" : "hidden", status: side === "after" ? "Новый путь" : "Скрываем старый путь" };
   if (comment.action === "hide" || comment.action === "hide-tree") return { tone: "hidden", status: "Скрываем" };
   if (comment.action === "remove" || comment.action === "remove-tree") return { tone: "removed", status: "Удаляем" };
@@ -359,6 +374,9 @@ function renderCell(node, type, side, ghostDepths = []) {
   const cellType = type === "same" ? "" : type;
   const marker = type === "removed" || type === "hidden" ? "−" : type === "added" ? "+" : type === "deprecated" ? "~" : "";
   const aliases = node.aliases?.length ? `<span class="aliases">(${escapeHtml(node.aliases.join(", "))})</span>` : "";
+  // A shared external tree is not a leaf command. Keep this qualification
+  // visible even when optional descriptions are switched off.
+  const subtreeSummary = node.subtreeSummary ? `<span class="aliases subtree-summary">— ${escapeHtml(node.subtreeSummary)}</span>` : "";
   const description = node.description ? `<span class="command-description">${escapeHtml(node.description)}</span>` : "";
   const guides = node.guides.map(hasNext => `<span class="guide${hasNext ? " has-next" : ""}"></span>`).join("");
   const connector = node.isRoot ? "" : `<span class="connector${node.isLast ? " is-last" : " has-next"}"></span>`;
@@ -375,6 +393,7 @@ function renderCell(node, type, side, ghostDepths = []) {
         ${collapse}
         <span class="command-name">${escapeHtml(node.name)}</span>
         ${aliases}
+        ${subtreeSummary}
         ${count}
         ${description}
       </div>

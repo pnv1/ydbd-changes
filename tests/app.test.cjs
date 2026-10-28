@@ -29,7 +29,7 @@ function element(dataset = {}) {
   };
 }
 
-async function loadApp({ failedFile, fetchError } = {}) {
+async function loadApp({ failedFile, fetchError, dataOverrides = {} } = {}) {
   const elements = new Map([
     ['#diff', element()],
     ['#description-toggle', element()],
@@ -49,7 +49,9 @@ async function loadApp({ failedFile, fetchError } = {}) {
       if (file === failedFile && fetchError) throw new Error(fetchError);
       return {
         ok: file !== failedFile,
-        json: async () => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))
+        json: async () => file in dataOverrides
+          ? JSON.parse(JSON.stringify(dataOverrides[file]))
+          : JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'))
       };
     }
   });
@@ -175,24 +177,126 @@ test('special decisions retain distconf and no-replacement exceptions', async ()
   }
 });
 
-test('target help remains the agreed nine-path offline tree', async () => {
+test('target help has four root branches and a compact common-client subtree', async () => {
   const ui = await loadApp();
   ui.mode('target');
   assert.deepEqual(Array.from(ui.app.trees().right, node => node.path), [
-    'ydbd', 'server', 'config', 'config validate', 'blobstorage',
+    'ydbd', 'server', 'client', 'config', 'config validate', 'blobstorage',
     'blobstorage disk', 'blobstorage disk info', 'blobstorage disk format',
     'blobstorage disk obliterate'
   ]);
+  const { left, right, lines } = ui.app.trees();
+  assert.equal(right[0].childCount, 4);
+  assert.ok(!right.some(node => node.path === 'admin'));
+  assert.ok(!right.some(node => node.path.startsWith('client ')), 'no second manually maintained CLI tree');
+  assert.ok(!left.some(node => node.path === 'client'));
+  const clientLine = lines.find(line => line.right?.path === 'client');
+  assert.equal(clientLine.type, 'added');
+  assert.equal(clientLine.left, null);
+  assert.equal(clientLine.right.change.action, 'add');
+  assert.equal(clientLine.right.collapsible, false, 'no fake child or empty collapse control');
+  assert.match(clientLine.right.subtreeSummary, /полное дерево YDB CLI, включая admin/);
+  assert.doesNotMatch(ui.diff.innerHTML, /data-collapse="client"/);
+  assert.doesNotMatch(ui.diff.innerHTML, /class="child-count">0<\/span>/);
+});
+
+test('the new client comment exists only on the target side and toggles inline', async () => {
+  const ui = await loadApp();
+  ui.mode('target');
+  const client = ui.app.trees().right.find(node => node.path === 'client');
+  assert.equal(ui.app.commentFor(client, 'before'), null);
+  const comment = ui.app.commentFor(client, 'after');
+  assert.equal(comment.action, 'add');
+  assert.equal(ui.app.commentPresentation(comment, 'after').tone, 'added');
+  ui.click('comment', 'target:after:client');
+  assert.equal((ui.diff.innerHTML.match(/<article class="inline-comment /g) || []).length, 1);
+  assert.match(ui.diff.innerHTML, /inline-comment tone-added/);
+  assert.match(ui.diff.innerHTML, /ydbd client admin/);
+  assert.match(ui.diff.innerHTML, /профил/i);
+  assert.match(ui.diff.innerHTML, /update|обновлен/i);
+  assert.match(ui.diff.innerHTML, /верси/i);
+  assert.doesNotMatch(ui.diff.innerHTML, /data-comment="target:before:client"/);
+  ui.click('comment', 'target:after:client');
+  assert.ok(!ui.diff.innerHTML.includes('<article class="inline-comment '));
+});
+
+test('client subtree summary remains visible independently of optional descriptions', async () => {
+  const ui = await loadApp();
+  const toggle = ui.elements.get('#description-toggle');
+  for (const descriptions of [false, true, false]) {
+    toggle.checked = descriptions;
+    toggle.dispatch('change');
+    ui.mode('target');
+    assert.equal(ui.diff.classList.contains('hide-descriptions'), !descriptions);
+    assert.match(ui.diff.innerHTML, /class="[^"]*\bsubtree-summary\b[^"]*">[^<]*полное дерево YDB CLI, включая admin<\/span>/);
+    assert.doesNotMatch(ui.diff.innerHTML, /class="command-description">полное дерево YDB CLI/);
+  }
+});
+
+test('target additions require an accepted decision and escape subtree metadata', async () => {
+  const target = JSON.parse(fs.readFileSync(path.join(root, 'target-state.json'), 'utf8'));
+  const client = target.changes.find(change => change.path === 'client');
+  assert.ok(client, 'the target explicitly proposes adding client');
+  client.decision = 'pending';
+  const pending = await loadApp({ dataOverrides: { 'target-state.json': target } });
+  pending.mode('target');
+  assert.ok(!pending.app.trees().right.some(node => node.path === 'client'));
+
+  client.decision = 'accepted';
+  target.targetNodes.client.subtreeSummary = '<img src=x onerror="bad()"> & summary';
+  const escaped = await loadApp({ dataOverrides: { 'target-state.json': target } });
+  escaped.mode('target');
+  assert.match(escaped.diff.innerHTML, /&lt;img src=x onerror=&quot;bad\(\)&quot;&gt; &amp; summary/);
+  assert.doesNotMatch(escaped.diff.innerHTML, /<img/);
+});
+
+test('mode round trips do not duplicate the added client or mutate the current snapshot', async () => {
+  const ui = await loadApp();
+  const baseline = fs.readFileSync(path.join(root, 'current-state.json'), 'utf8');
+  for (const mode of ['target', 'near-term', 'target', 'near-term', 'target']) {
+    ui.mode(mode);
+    const { left, right } = ui.app.trees();
+    assert.ok(!left.some(node => node.path === 'client'));
+    assert.equal(right.filter(node => node.path === 'client').length, mode === 'target' ? 1 : 0);
+    assert.equal(JSON.stringify(ui.app.current), JSON.stringify(JSON.parse(baseline)));
+  }
+  ui.click('collapse', 'ydbd');
+  const collapsed = ui.app.trees();
+  assert.equal(collapsed.left.length, 1);
+  assert.equal(collapsed.right.length, 1);
+  assert.equal(collapsed.right[0].childCount, 4);
+  assert.match(ui.diff.innerHTML, /class="child-count">4<\/span>/);
+  ui.click('collapse', 'ydbd');
+  assert.equal(ui.app.trees().right.length, 10);
 });
 
 test('near-term disk stays yellow in admin; root config remains neutral', async () => {
   const ui = await loadApp();
   const { right, lines } = ui.app.trees();
+  assert.ok(!right.some(node => node.path === 'client'), 'embedding is not claimed complete in the near-term view');
   assert.ok(!right.some(node => node.path === 'blobstorage'));
   assert.ok(right.some(node => node.path === 'admin blobstorage disk'));
   assert.equal(lines.find(line => line.left?.path === 'admin blobstorage disk').type, 'deprecated');
   assert.equal(lines.find(line => line.left?.path === 'config').type, 'same');
   assert.equal(lines.find(line => line.left?.path === 'config validate').type, 'same');
+});
+
+test('deprecation proposal has three stages and a temporary explicit override', () => {
+  const proposal = JSON.parse(fs.readFileSync(path.join(root, 'proposed-state.json'), 'utf8'));
+  assert.deepEqual(proposal.stages.map(stage => stage.id), ['deprecated', 'disabled', 'removed']);
+  assert.match(proposal.stages[0].description, /--help/);
+  assert.match(proposal.stages[0].description, /stderr/);
+  assert.match(proposal.stages[1].description, /--allow-deprecated/);
+  assert.match(proposal.stages[1].description, /ненулев|ошибк/);
+  assert.match(proposal.stages[2].description, /удал/i);
+});
+
+test('BS init note keeps consumers and explains that dry-run still sends a request', async () => {
+  const ui = await loadApp();
+  const note = ui.app.notes['admin blobstorage config init'].text;
+  for (const fact of [/kubernetes operator/i, /kikimr_slice/, /--dry-run/, /rollback/i, /сетев|сети|запрос/]) {
+    assert.match(note, fact);
+  }
 });
 
 test('shared facts alone never alter visibility or diff colors', async () => {

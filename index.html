@@ -13,7 +13,7 @@
       <div class="intro-heading">
         <div>
           <code class="diff-title">Рефакторинг структуры команд ydbd</code>
-          <p class="intro-lead">Договорённая граница ответственности:</p>
+          <p class="intro-lead">Целевая граница ответственности:</p>
         </div>
         <label class="description-toggle">
           <input id="description-toggle" type="checkbox">
@@ -21,16 +21,17 @@
         </label>
       </div>
       <ul class="responsibility-list">
-        <li><code>ydbd</code><span><code>server</code> и offline-работа с локальными файлами и дисками ноды</span></li>
-        <li><code>ydb</code><span>работа с YDB через public API</span></li>
+        <li><code>ydbd</code><span><code>server</code>, локальные <code>config validate</code> и <code>bs disk</code>, а также общий YDB CLI в <code>client</code></span></li>
+        <li><code>ydb</code><span>та же реализация клиентских команд, что и <code>ydbd client</code>: работа с YDB через public API, общие профили</span></li>
         <li><code>ydbops</code><span>эксплуатационные операции, в том числе с SSH, Kubernetes и другой внешней инфраструктурой</span></li>
       </ul>
       <div class="color-legend" aria-label="Обозначения цветов">
-        <span class="intro-rule removed">Удаляем из публичного <code>ydbd</code></span>
+        <span class="intro-rule removed">Выводим старую команду из эксплуатации</span>
         <span class="intro-rule hidden">Скрываем старый путь</span>
         <span class="intro-rule deprecated">Сейчас оставляем, но планируем депрекейтить</span>
         <span class="intro-rule added">Добавляем новый путь</span>
       </div>
+      <p class="proposal-summary">Справа — план публичной справки. Отсутствие старого пути не означает, что его код уже удалён: скрытие, отключение и удаление реализации — разные этапы.</p>
     </div>
 
     <section class="horizon-switch" aria-labelledby="horizon-label">
