@@ -15,9 +15,15 @@
   --yellow-bg: light-dark(#fff7a8, #403800);
   --yellow-line: light-dark(#9a7600, #f2cc60);
   --focus: light-dark(#0969da, #58a6ff);
+  --blue-bg: light-dark(#e5f1ff, #122b44);
+  --blue-line: light-dark(#185ba3, #79baff);
+  --reference-ink: light-dark(#586574, #a4afbc);
+  --reference-stripe: light-dark(#d5dbe2, #323940);
+  --reference-hatch: repeating-linear-gradient(135deg, transparent 0 7px, var(--reference-stripe) 7px 8.5px, transparent 8.5px 11.314px);
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html { background: var(--bg); }
 
@@ -47,7 +53,7 @@ button { font: inherit; }
   font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-.diff-title { font-weight: 700; }
+.diff-title { margin: 0; font-size: 19px; font-weight: 700; }
 
 .intro-heading {
   min-width: 0;
@@ -104,14 +110,19 @@ button { font: inherit; }
 .intro-rule.deprecated { background: var(--yellow-bg); }
 .intro-rule.added { background: var(--green-bg); }
 .intro-rule.neutral { background: var(--surface-alt); }
+.intro-rule.modified { background: var(--blue-bg); }
+.intro-rule.reference { color: var(--ink); background: var(--reference-hatch), var(--surface-alt); }
 
 .color-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 12px;
-  font-size: 11px;
+  font-size: 13px;
 }
+
+.diff-shortcuts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.diff-shortcuts button { padding: 2px 0; background: none; border: 0; color: var(--focus); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .description-toggle {
   display: inline-flex;
@@ -196,6 +207,9 @@ button { font: inherit; }
 }
 
 .diff-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
   border: 1px solid var(--line);
@@ -223,11 +237,12 @@ button { font: inherit; }
   min-height: 31px;
 }
 
-.diff-row:not(.inline-comment-row):hover .diff-cell:not(.removed):not(.hidden):not(.added):not(.deprecated) {
+.diff-row:not(.inline-comment-row):hover .diff-cell:not(.empty, .removed, .hidden, .added, .deprecated, .reference, .modified) {
   background: color-mix(in srgb, var(--surface-alt) 38%, var(--surface));
 }
 
 .diff-cell {
+  scroll-margin-top: 40px;
   min-width: 0;
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) 30px;
@@ -242,6 +257,19 @@ button { font: inherit; }
 .diff-cell.hidden { background: var(--orange-bg); }
 .diff-cell.added { background: var(--green-bg); }
 .diff-cell.deprecated { background: var(--yellow-bg); }
+.diff-cell.modified { background: var(--blue-bg); }
+.diff-row.client-reference-row > .diff-cell:first-child {
+  background-color: var(--surface-alt);
+  background-image: var(--reference-hatch);
+}
+.client-reference-row > .diff-cell:first-child .marker { background: transparent; }
+.reference[data-path="client"] .command-badge { border: 1px dashed var(--reference-ink); }
+.reference .command-name { color: var(--reference-ink); font-weight: 450; }
+.reference .tree-prefix { opacity: .7; }
+.command-detail, .command-badge { margin-left: .55rem; font-size: .75rem; }
+.command-detail { color: var(--muted); overflow-wrap: anywhere; }
+.modified .command-detail { color: var(--blue-line); }
+.command-badge { border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font: 500 .75rem/1.35 ui-sans-serif, system-ui, sans-serif; color: var(--ink); background: var(--surface); }
 
 .marker {
   display: grid;
@@ -254,6 +282,7 @@ button { font: inherit; }
 .removed .marker { color: var(--red-line); background: color-mix(in srgb, var(--red-bg) 65%, var(--surface-alt)); }
 .hidden .marker { color: var(--orange-line); background: color-mix(in srgb, var(--orange-bg) 65%, var(--surface-alt)); }
 .added .marker { color: var(--green-line); background: color-mix(in srgb, var(--green-bg) 65%, var(--surface-alt)); }
+.modified .marker { color: var(--blue-line); background: color-mix(in srgb, var(--blue-bg) 65%, var(--surface-alt)); }
 .deprecated .marker { color: var(--yellow-line); background: color-mix(in srgb, var(--yellow-bg) 65%, var(--surface-alt)); }
 
 .command {
@@ -403,6 +432,7 @@ button { font: inherit; }
 
 .comment-button::before {
   content: "";
+  grid-area: 1 / 1;
   width: 13px;
   height: 10px;
   border: 1.5px solid currentColor;
@@ -411,6 +441,7 @@ button { font: inherit; }
 
 .comment-button::after {
   content: "";
+  grid-area: 1 / 1;
   width: 4px;
   height: 4px;
   margin: 8px 0 0 -13px;
@@ -469,6 +500,8 @@ button { font: inherit; }
 .inline-comment.tone-hidden { --comment-bg: var(--orange-bg); --comment-line: var(--orange-line); }
 .inline-comment.tone-deprecated { --comment-bg: var(--yellow-bg); --comment-line: var(--yellow-line); }
 .inline-comment.tone-added { --comment-bg: var(--green-bg); --comment-line: var(--green-line); }
+.inline-comment.tone-modified { --comment-bg: var(--blue-bg); --comment-line: var(--blue-line); }
+.inline-comment.tone-neutral .inline-comment-status { color: var(--muted); }
 
 .inline-comment-status {
   color: var(--comment-line);

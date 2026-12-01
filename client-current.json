@@ -1,0 +1,1442 @@
+{
+  "source": "YDB CLI 2.35.0, ydb -hh",
+  "commands": [
+    {
+      "name": "admin",
+      "description": "Administrative cluster operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "cluster",
+          "description": "Cluster-wide administration",
+          "aliases": [],
+          "children": [
+            {
+              "name": "bootstrap",
+              "description": "Bootstrap automatically-assembled cluster",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "bridge",
+              "description": "Manage cluster in bridge mode",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "add-pile",
+                  "description": "Add a pile listed in the bridge config with its hosts (and shown as INACTIVE) to the cluster: create its parts of storage groups and make it DISCONNECTED.",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "convert",
+                  "description": "Convert a non-bridged cluster into a bridged one with a single pile. All nodes must already run with a single-pile bridge config. By default, existing storage pools and their groups are converted in the background.",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "failover",
+                  "description": "Perform an emergency failover when one or more piles become unresponsive",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "list",
+                  "description": "List state of each pile in bridge mode",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "rejoin",
+                  "description": "Rejoin a pile to the cluster after maintenance or recovery",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "remove-pile",
+                  "description": "Remove a DISCONNECTED pile from the cluster: delete its parts of every storage group along with ALL THEIR DATA, which can't be undone, and make it INACTIVE. Waits until every storage group loses its part in the pile; then the pile may be dropped from the bridge config along with its hosts.",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "switchover",
+                  "description": "Perform a planned, graceful switchover to a new primary pile",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "takedown",
+                  "description": "Gracefully take a pile down for maintenance",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "config",
+              "description": "Dynamic config",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "fetch",
+                  "description": "Fetch main dynamic-config",
+                  "aliases": [
+                    "get",
+                    "dump"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "generate",
+                  "description": "Generate dynamic config from startup static config",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "replace",
+                  "description": "Replace dynamic config",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "resolve",
+                  "description": "Resolve config",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "version",
+                  "description": "Show configuration version on nodes",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "diagnostics",
+              "description": "Manage cluster internal state",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "collect",
+                  "description": "Fetch aggregated cluster node state and metrics over a time period.",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "dump",
+              "description": "Dump cluster into local directory",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "restore",
+              "description": "Restore cluster from local dump",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "database",
+          "description": "Database-wide administration",
+          "aliases": [],
+          "children": [
+            {
+              "name": "attribute",
+              "description": "Database attributes operations",
+              "aliases": [
+                "attr"
+              ],
+              "children": [
+                {
+                  "name": "delete",
+                  "description": "Delete attribute(s)",
+                  "aliases": [
+                    "del",
+                    "remove",
+                    "rm"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "get",
+                  "description": "Get attributes",
+                  "aliases": [
+                    "list"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "set",
+                  "description": "Set attribute(s)",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "config",
+              "description": "Dynamic config",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "fetch",
+                  "description": "Fetch main dynamic-config",
+                  "aliases": [
+                    "get",
+                    "dump"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "generate",
+                  "description": "Generate dynamic config from startup static config",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "replace",
+                  "description": "Replace dynamic config",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "resolve",
+                  "description": "Resolve config",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "version",
+                  "description": "Show configuration version on nodes",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "dump",
+              "description": "Dump database into local directory",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "restore",
+              "description": "Restore database from local dump",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "node",
+          "description": "Node-wide administration",
+          "aliases": [],
+          "children": [
+            {
+              "name": "config",
+              "description": "Node-wide configuration",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "init",
+                  "description": "Initialize node configuration",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "auth",
+      "description": "Auth service operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "get-token",
+          "description": "Get token from authentication parameters",
+          "aliases": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "config",
+      "description": "Manage YDB CLI configuration",
+      "aliases": [],
+      "children": [
+        {
+          "name": "completion",
+          "description": "Generate tab completion script for bash or zsh",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "info",
+          "description": "List current connection parameters",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "profile",
+          "description": "Manage configuration profiles",
+          "aliases": [],
+          "children": [
+            {
+              "name": "activate",
+              "description": "Activate specified configuration profile",
+              "aliases": [
+                "set"
+              ],
+              "children": []
+            },
+            {
+              "name": "create",
+              "description": "Create new configuration profile or re-configure existing one",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "deactivate",
+              "description": "Deactivate current active configuration profile",
+              "aliases": [
+                "unset"
+              ],
+              "children": []
+            },
+            {
+              "name": "delete",
+              "description": "Delete specified configuration profile",
+              "aliases": [
+                "remove"
+              ],
+              "children": []
+            },
+            {
+              "name": "get",
+              "description": "List values for specified configuration profile",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "list",
+              "description": "List configuration profiles",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "replace",
+              "description": "Deletes profile and creates a new one with the same name and new property values from provided options or an stdin",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "update",
+              "description": "Update existing configuration profile",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "debug",
+      "description": "YDB cluster debug operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "latency",
+          "description": "Check basic latency with variable inflight",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "ping",
+          "description": "ping YDB",
+          "aliases": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "discovery",
+      "description": "Discovery service operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "list",
+          "description": "List endpoints",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "whoami",
+          "description": "Who am I?",
+          "aliases": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "export",
+      "description": "Export service operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "nfs",
+          "description": "Create a massively parallel export to a network file system shared across YDB hosts.",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "s3",
+          "description": "Create export to S3.",
+          "aliases": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "import",
+      "description": "Import service operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "file",
+          "description": "Import data from file",
+          "aliases": [],
+          "children": [
+            {
+              "name": "csv",
+              "description": "Import data from CSV file into existing table. To create a new table for csv import use 'ydb tools infer csv' command.",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "json",
+              "description": "Import data from JSON file",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "parquet",
+              "description": "Import data from Parquet file",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "tsv",
+              "description": "Import data from TSV file",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "nfs",
+          "description": "Create a massively parallel import from a network file system shared across YDB hosts.",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "s3",
+          "description": "Create import from S3.",
+          "aliases": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "init",
+      "description": "YDB CLI initialization",
+      "aliases": [],
+      "children": []
+    },
+    {
+      "name": "monitoring",
+      "description": "Monitoring service operations",
+      "aliases": [
+        "mon"
+      ],
+      "children": [
+        {
+          "name": "healthcheck",
+          "description": "Self check. Returns status of the database",
+          "aliases": [
+            "selfcheck"
+          ],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "operation",
+      "description": "Operation service operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "cancel",
+          "description": "Start cancellation of a long-running operation",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "forget",
+          "description": "Forget long-running operation",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "get",
+          "description": "Check status for a given operation",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "list",
+          "description": "List operations of specified kind",
+          "aliases": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "scheme",
+      "description": "Scheme service operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "describe",
+          "description": "Show information about object at given object",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "ls",
+          "description": "Show information about objects inside given directory",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "mkdir",
+          "description": "Make directory",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "permissions",
+          "description": "Modify permissions",
+          "aliases": [],
+          "children": [
+            {
+              "name": "chown",
+              "description": "Change owner",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "clear",
+              "description": "Clear permissions",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "clear-inheritance",
+              "description": "Set to do not inherit permissions from the parent",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "grant",
+              "description": "Grant permission",
+              "aliases": [
+                "add"
+              ],
+              "children": []
+            },
+            {
+              "name": "list",
+              "description": "List permissions",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "revoke",
+              "description": "Revoke permission",
+              "aliases": [
+                "remove"
+              ],
+              "children": []
+            },
+            {
+              "name": "set",
+              "description": "Set permissions",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "set-inheritance",
+              "description": "Set to inherit permissions from the parent",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "rmdir",
+          "description": "Remove directory",
+          "aliases": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "sql",
+      "description": "Execute SQL query",
+      "aliases": [],
+      "children": []
+    },
+    {
+      "name": "table",
+      "description": "Table service operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "attribute",
+          "description": "Attribute operations",
+          "aliases": [
+            "attr"
+          ],
+          "children": [
+            {
+              "name": "add",
+              "description": "Add attributes to the specified table",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "drop",
+              "description": "Drop attributes from the specified table",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "drop",
+          "description": "Drop a table",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "index",
+          "description": "Index operations",
+          "aliases": [],
+          "children": [
+            {
+              "name": "add",
+              "description": "Add index in to the specified table",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "global-async",
+                  "description": "Add global async index. The command returns operation",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "global-sync",
+                  "description": "Add global sync index. The command returns operation",
+                  "aliases": [
+                    "global"
+                  ],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "drop",
+              "description": "Drop index from the specified table",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "rename",
+              "description": "Rename index for specified table",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "query",
+          "description": "Query operations",
+          "aliases": [],
+          "children": [
+            {
+              "name": "execute",
+              "description": "Execute query",
+              "aliases": [
+                "exec"
+              ],
+              "children": []
+            },
+            {
+              "name": "explain",
+              "description": "Explain query",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "read",
+          "description": "Stream read table",
+          "aliases": [
+            "readtable"
+          ],
+          "children": []
+        },
+        {
+          "name": "ttl",
+          "description": "Ttl operations",
+          "aliases": [],
+          "children": [
+            {
+              "name": "reset",
+              "description": "Reset ttl settings of the specified table",
+              "aliases": [
+                "drop"
+              ],
+              "children": []
+            },
+            {
+              "name": "set",
+              "description": "Set ttl settings for the specified table",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "tools",
+      "description": "YDB tools service",
+      "aliases": [],
+      "children": [
+        {
+          "name": "copy",
+          "description": "Copy table(s)",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "dump",
+          "description": "Dump specified database directory or table into local directory",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "infer",
+          "description": "Infer table schema",
+          "aliases": [],
+          "children": [
+            {
+              "name": "csv",
+              "description": "Generate CREATE TABLE SQL query from CSV file",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "rename",
+          "description": "Rename or replace table(s)",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "restore",
+          "description": "Restore database from local dump into specified directory",
+          "aliases": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "topic",
+      "description": "TopicService operations",
+      "aliases": [],
+      "children": [
+        {
+          "name": "alter",
+          "description": "Alter topic command",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "consumer",
+          "description": "Consumer operations",
+          "aliases": [],
+          "children": [
+            {
+              "name": "add",
+              "description": "Consumer add operation",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "describe",
+              "description": "Consumer describe operation",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "drop",
+              "description": "Consumer drop operation",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "offset",
+              "description": "Consumer offset operations",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "commit",
+                  "description": "Commit offset for consumer",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "create",
+          "description": "Create topic command",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "drop",
+          "description": "Drop topic command",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "read",
+          "description": "Read from a topic to the client filesystem or terminal",
+          "aliases": [],
+          "children": []
+        },
+        {
+          "name": "write",
+          "description": "Write to topic command",
+          "aliases": [],
+          "children": []
+        }
+      ]
+    },
+    {
+      "name": "update",
+      "description": "Update current YDB CLI binary if there is a newer version available",
+      "aliases": [],
+      "children": []
+    },
+    {
+      "name": "version",
+      "description": "Print YDB CLI version",
+      "aliases": [],
+      "children": []
+    },
+    {
+      "name": "workload",
+      "description": "YDB workload service",
+      "aliases": [],
+      "children": [
+        {
+          "name": "clickbench",
+          "description": "YDB ClickBench workload",
+          "aliases": [],
+          "children": [
+            {
+              "name": "clean",
+              "description": "Drop tables created in init phase",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "import",
+              "description": "Fill tables for workload with data.",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "files",
+                  "description": "Upload Clickbench dataset from files.",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize tables for workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Perform benchmark",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "fulltext",
+          "description": "YDB fulltext workload",
+          "aliases": [],
+          "children": [
+            {
+              "name": "clean",
+              "description": "Drop tables created in init phase",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "import",
+              "description": "Fill tables for workload with data.",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "files",
+                  "description": "Import fulltext data from files and build fulltext index",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "generator",
+                  "description": "Generate random text and build fulltext index",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize tables for workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "model",
+              "description": "Build a Markov chain model from a text dataset",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Run YDB fulltext workload",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "select",
+                  "description": "Retrieve rows by fulltext queries",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "upsert",
+                  "description": "Insert or update rows in the table",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "kv",
+          "description": "YDB Key-Value workload",
+          "aliases": [],
+          "children": [
+            {
+              "name": "clean",
+              "description": "Drop tables created in init phase",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize tables for workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Run YDB Key-Value workload",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "insert",
+                  "description": "Insert random rows into table",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "mixed",
+                  "description": "Writes and SELECT/ReadsRows rows randomly, verifies them",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "read-rows",
+                  "description": "ReadRows rows matching primary key(s)",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "select",
+                  "description": "Select rows matching primary key(s)",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "upsert",
+                  "description": "Upsert random rows into table",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "log",
+          "description": "YDB Log workload",
+          "aliases": [],
+          "children": [
+            {
+              "name": "clean",
+              "description": "Drop tables created in init phase",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "import",
+              "description": "Fill tables for workload with data.",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "generator",
+                  "description": "Random logs generator",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize tables for workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Run YDB Log workload",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "bulk-upsert",
+                  "description": "Bulk upsert random rows into table near current ts",
+                  "aliases": [
+                    "bulk_upsert"
+                  ],
+                  "children": []
+                },
+                {
+                  "name": "delete",
+                  "description": "Delete random rows from table near current ts",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "insert",
+                  "description": "Insert random rows into table near current ts",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "select",
+                  "description": "Select some agregated queries",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "upsert",
+                  "description": "Upsert random rows into table near current ts",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "query",
+          "description": "Executes a user-defined workload consisting of multiple stages.",
+          "aliases": [],
+          "children": [
+            {
+              "name": "clean",
+              "description": "Cleaning up by removing tables used for load testing.",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "import",
+              "description": "Populating tables with data.",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "init",
+              "description": "Initialization of tables and their configurations.",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Run load testing.",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "stock",
+          "description": "YDB stock workload",
+          "aliases": [],
+          "children": [
+            {
+              "name": "clean",
+              "description": "Drop tables created in init phase",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize tables for workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Run YDB stock workload",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "add-rand-order",
+                  "description": "Inserts orders with random ID without their processing",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "put-rand-order",
+                  "description": "Submit random orders with processing",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "put-same-order",
+                  "description": "Submit orders with same products with processing",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "rand-user-hist",
+                  "description": "Selects orders of random customer",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "user-hist",
+                  "description": "Selects orders of 10000th customer",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "topic",
+          "description": "YDB topic workload",
+          "aliases": [],
+          "children": [
+            {
+              "name": "clean",
+              "description": "drop topic created in init phase",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize topic for workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Run YDB topic workload",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "full",
+                  "description": "Full workload",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "read",
+                  "description": "Read workload",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "write",
+                  "description": "Write workload",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "tpcc",
+          "description": "YDB TPC-C benchmark",
+          "aliases": [],
+          "children": [
+            {
+              "name": "check",
+              "description": "Check TPC-C data consistency",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "clean",
+              "description": "Drop tables created by benchmark",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "import",
+              "description": "Fill tables with initial benchmark data",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize tables for benchmark",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Run the benchmark",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "tpcds",
+          "description": "YDB TPC-DS workload",
+          "aliases": [],
+          "children": [
+            {
+              "name": "clean",
+              "description": "Drop tables created in init phase",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "import",
+              "description": "Fill tables for workload with data.",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "generator",
+                  "description": "Generate TPC-DS dataset by native generator.",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize tables for workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Perform benchmark",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "tpch",
+          "description": "YDB TPC-H workload",
+          "aliases": [],
+          "children": [
+            {
+              "name": "clean",
+              "description": "Drop tables created in init phase",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "import",
+              "description": "Fill tables for workload with data.",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "generator",
+                  "description": "Generate TPC-H dataset by native generator.",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize tables for workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Perform benchmark",
+              "aliases": [],
+              "children": []
+            }
+          ]
+        },
+        {
+          "name": "transfer",
+          "description": "YDB transfer workload",
+          "aliases": [],
+          "children": [
+            {
+              "name": "topic-to-table",
+              "description": "Transfer from topic to table",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "clean",
+                  "description": "Deletes objects created at the initialization stage",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "init",
+                  "description": "Creates and initializes objects",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "run",
+                  "description": "Run workload",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "vector",
+          "description": "YDB vector workload. Reference: https://ydb.tech/docs/concepts/vector_search",
+          "aliases": [],
+          "children": [
+            {
+              "name": "build-index",
+              "description": "Create and initialize an index table for the workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "clean",
+              "description": "Drop tables created in init phase",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "drop-index",
+              "description": "Drop the index table created for the workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "import",
+              "description": "Fill tables for workload with data.",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "files",
+                  "description": "Import vectors from files and build a vector index",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "generator",
+                  "description": "Generate random vectors and build a vector index",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            },
+            {
+              "name": "init",
+              "description": "Create and initialize tables for workload",
+              "aliases": [],
+              "children": []
+            },
+            {
+              "name": "run",
+              "description": "Run YDB vector workload",
+              "aliases": [],
+              "children": [
+                {
+                  "name": "select",
+                  "description": "Retrieve top-K vectors",
+                  "aliases": [],
+                  "children": []
+                },
+                {
+                  "name": "upsert",
+                  "description": "Upsert vector rows in the table",
+                  "aliases": [],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

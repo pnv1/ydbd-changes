@@ -1,11 +1,14 @@
 {
   "version": 1,
   "id": "near-term",
-  "title": "Ближайшие изменения структуры команд ydbd",
-  "columnLabel": "Ближайшее состояние",
-  "summary": "Первый этап — очистка справки от legacy и дублей; старые вызовы продолжают работать. Встраивание client показано в целевом режиме как отдельный шаг, а не готовая замена. Пока используем существующий standalone ydb. BlobStorage остаётся в admin без дублирования; имя disk и путь config validate сохраняем.",
+  "title": "План 2026Q4",
+  "columnLabel": "План 2026Q4",
+  "summary": "Встраиваем YDB CLI как ydbd client и расширяем его на существующем public API. Из справки ydbd убираем устаревшие и заменённые команды; их прежние вызовы пока работают.",
   "principle": "Новые клиентские команды добавляются в общий YDB CLI, а не в старые сетевые ветки ydbd. До отключения старого пути проверяем доступность полноценной замены; скрытие из справки само по себе не отключает команду.",
-  "targetNodes": {},
+  "rootOrder": ["server", "client", "admin", "internal", "config"],
+  "targetNodes": {
+    "internal schema execute": { "description": "Execute schema protobuf", "subtreeSummary": "предварительное имя" }
+  },
   "stages": [
     {
       "id": "deprecated",
@@ -28,21 +31,20 @@
       "path": "admin",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "replacement": "Общий YDB CLI (ydb, затем также ydbd client) либо локальный инструмент",
-      "reason": "В целевом ydbd старой корневой ветки admin нет, но есть admin внутри общего client. Пока не все команды готовы к переносу, поэтому оставшиеся команды и контейнеры помечены как будущий deprecated; более конкретные решения для дочерних команд имеют приоритет."
+      "reason": "В корневом admin пока остаются команды без готовой замены. Новые сетевые команды добавляем в общий клиент: их можно вызвать как ydb … или ydbd client …."
     },
     {
       "path": "admin blobstorage",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "Пока сохраняем одну видимую ветку BlobStorage на старом месте, без дублирования и разделения команд между admin blobstorage и корневым blobstorage. Когда здесь останутся видимыми только целевые offline-команды, переносим их в корневой blobstorage (bs), сохраняя старые пути скрытыми для совместимости. Ждать удаления этих скрытых путей или остальных веток admin не нужно."
+      "reason": "В плане квартала скрываем только config propose storage-pools. На прежних местах остаются config init, config invoke, disk и genconfig static. Для этой ветки в ydb и ydbd client новых команд не добавляем. Локальные дисковые команды переедут в корневой blobstorage позднее."
     },
     {
       "path": "admin blobstorage disk",
       "action": "deprecate-tree",
       "decision": "accepted",
       "replacement": "Позже: ydbd blobstorage disk",
-      "reason": "Жёлтый означает будущий отказ от старого пути, а не от функциональности: перенос откладываем до очистки видимого поддерева BlobStorage. Старый путь затем останется скрытым совместимым alias."
+      "reason": "В этом квартале локальные дисковые команды остаются на прежнем месте. Перенос в корень откладываем до момента, когда в старой ветке BlobStorage будут видны только они."
     },
     {
       "path": "config validate",
@@ -54,26 +56,26 @@
       "path": "cms",
       "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "Переход потребителей на подходящий public API — требует согласования",
-      "reason": "Скрываем всё поддерево из --help, не отключая его. Доступность нужных API и переход текущих пользователей проверяем до отключения; полной готовой CLI-замены здесь не заявляем."
+      "replacement": "Для новых заявок: ydb admin cluster maintenance",
+      "reason": "Скрываем ветку после появления базовых команд обслуживания в обоих клиентах. Старые заявки завершают через старый интерфейс. Не все режимы имеют замену: например, ручное одобрение и перенос всех VDisk с хоста до выдачи разрешения в текущий план не входят."
     },
     {
       "path": "admin blobstorage config propose",
-      "action": "remove-tree",
+      "action": "hide-tree",
       "decision": "accepted",
-      "reason": "Удаляем устаревшее поддерево без замены."
+      "reason": "Скрываем устаревшее поддерево без замены. Старые вызовы ещё работают."
     },
     {
       "path": "admin blobstorage config init",
       "action": "deprecate",
       "decision": "accepted",
-      "reason": "Пока оставляем видимой и рабочей. Это сетевая операция над BSController, не локальный инструмент; точную замену в public API и общем YDB CLI нужно согласовать с потребителями до отключения старого пути."
+      "reason": "Оставляем для кластеров на config v1. На v2 для запуска используется bootstrap, а для добавления нод и дисков — замена YAML-конфига. Пока не переведены все сценарии операторов, старый путь нужен."
     },
     {
       "path": "admin blobstorage config invoke",
-      "action": "deprecate",
-      "decision": "accepted",
-      "reason": "Оставляем в --help до появления полноценной замены в public API и ydb CLI."
+      "action": "note",
+      "decision": "open",
+      "reason": "Пока предлагается оставить invoke в справке без изменений и не добавлять отдельную команду ydb admin bs vdisk evict. К замене invoke вернёмся после завершения работы над public API контроллера BlobStorage (BSController)."
     },
     {
       "path": "admin blobstorage genconfig",
@@ -89,10 +91,10 @@
     },
     {
       "path": "admin database",
-      "action": "deprecate-tree",
+      "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "Дополнить YDB C++ SDK и добавить tenant-management команды в ydb CLI",
-      "reason": "Сначала дополняем SDK и реализуем полноценную замену в YDB CLI; до этого поддерево остаётся видимым и рабочим."
+      "replacement": "ydb admin database list, options, describe, create, alter, remove",
+      "reason": "Скрываем ветку после того, как шесть команд в общем клиенте покроют все 11 старых операций. Изменения пулов, квот и вычислительных ресурсов объединяем в alter."
     },
     {
       "path": "admin debug",
@@ -102,37 +104,62 @@
     },
     {
       "path": "admin node",
-      "action": "remove-tree",
+      "action": "deprecate-tree",
       "decision": "accepted",
-      "replacement": "UI и public API",
-      "reason": "Убираем поддерево из публичного ydbd; необходимые отсутствующие CLI-обёртки добавляем поверх существующего public API."
+      "reason": "Ветка нужна для admin node . (ID ноды, ответившей на запрос) и активного fill. Получить список нод и запустить drain можно будет через общий клиент."
+    },
+    {
+      "path": "admin node * drain",
+      "action": "hide",
+      "decision": "accepted",
+      "replacement": "ydb admin node drain NODE_ID --wait или ydb admin node drain --host HOST --wait",
+      "reason": "Для drain по имени хоста требуется ровно одна подходящая нода. Для старого режима с точкой пока нет прямой замены."
     },
     {
       "path": "admin tablet",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "Старой ветки admin tablet в целевом ydbd нет; нужная клиентская функциональность относится к общему ydb / ydbd client. kill, drain и fill имеют отдельные решения; execute и scheme-tx пока остаются на старых путях до определения и появления нужных замен."
+      "reason": "После переноса операций над таблетками и drain в общий клиент здесь остаётся fill: его аргумент — ID ноды, а не таблетки."
+    },
+    {
+      "path": "admin tablet #",
+      "action": "hide-tree",
+      "decision": "accepted",
+      "reason": "Убираем группу из справки после появления всех трёх операций над таблеткой в ydb admin tablet."
+    },
+    {
+      "path": "admin tablet # execute",
+      "action": "hide",
+      "decision": "accepted",
+      "replacement": "ydb admin tablet execute ID",
+      "reason": "Программу MiniKQL над данными таблетки можно выполнить через TabletService.ExecuteTabletMiniKQL."
     },
     {
       "path": "admin tablet # kill",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
-      "replacement": "UI и public API",
-      "reason": "Убираем команду из публичного ydbd; вместо неё используются существующие UI и public API."
+      "replacement": "ydb admin tablet restart ID",
+      "reason": "Скрываем после добавления команды перезапуска таблетки через TabletService.RestartTablet."
+    },
+    {
+      "path": "admin tablet # scheme-tx",
+      "action": "hide",
+      "decision": "accepted",
+      "replacement": "ydb admin tablet scheme-tx ID",
+      "reason": "Изменение схемы отдельной таблетки доступно через TabletService.ChangeTabletSchema."
     },
     {
       "path": "admin tablet drain",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
-      "replacement": "UI и public API",
-      "reason": "Убираем команду из публичного ydbd; вместо неё используются существующие UI и public API."
+      "replacement": "ydb admin node drain NODE_ID --wait",
+      "reason": "Это тот же drain ноды, что у ydbd admin node NODE_ID drain. В общем клиенте для обеих старых форм достаточно одной команды."
     },
     {
       "path": "admin tablet fill",
-      "action": "remove",
+      "action": "deprecate",
       "decision": "accepted",
-      "replacement": "UI и public API",
-      "reason": "Убираем команду из публичного ydbd; вместо неё используются существующие UI и public API."
+      "reason": "Сохраняем обе старые формы fill: активное переселение таблеток на ноду не эквивалентно снятию запрета на новое размещение. В public API такой операции пока нет."
     },
     {
       "path": "db",
@@ -144,95 +171,114 @@
       "path": "db schema",
       "action": "hide-tree",
       "decision": "accepted",
-      "reason": "Контейнер schema скрывается: часть его команд удаляется, а execute и user-attribute временно продолжают работать по старым скрытым путям. Нового поддерева ydbd admin scheme не создаём."
+      "reason": "Скрываем вместе с ls, describe, attribute и их алиасами. Сценарии, для которых общего API нет, остаются доступны по старым путям."
     },
     {
       "path": "db minikql",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
       "replacement": "Нет",
-      "reason": "Удаляем без замены; переноса функциональности в public API или YDB CLI не требуется."
+      "reason": "Планируем удаление без замены. Сейчас только скрываем из справки."
     },
     {
       "path": "db schema access",
-      "action": "remove-tree",
+      "action": "hide-tree",
       "decision": "accepted",
       "replacement": "ydb scheme permissions",
-      "reason": "Функциональность уже покрыта public API и ydb CLI."
+      "reason": "Переходим на именованные права public API и скрываем старые команды всей группой. Deny и режимы наследования отдельного правила не переносим."
     },
     {
       "path": "db schema chown",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
-      "replacement": "ydb scheme permissions chown",
-      "reason": "Функциональность уже покрыта public API и ydb CLI."
+      "replacement": "ydb scheme permissions chown PATH USER [--recursive]",
+      "reason": "Скрываем после добавления рекурсивной смены владельца в общий клиент."
     },
     {
       "path": "db schema describe",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
       "replacement": "ydb scheme describe",
-      "reason": "Функциональность уже покрыта public API и ydb CLI."
+      "reason": "По имени используем общий клиент. Поиск по паре внутренних ID и полный внутренний protobuf он не заменяет. Старый вызов пока остаётся рабочим."
     },
     {
       "path": "db schema drop",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
-      "replacement": "ydb scheme rmdir / ydb table drop",
-      "reason": "Функциональность уже покрыта public API и ydb CLI; точная замена зависит от типа объекта."
+      "replacement": "ydb scheme rm PATH; для пустого каталога — ydb scheme rmdir PATH",
+      "reason": "Новая команда rm удаляет типы объектов, для которых в public API уже есть операции удаления."
     },
     {
       "path": "db schema init",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
       "replacement": "Нет",
-      "reason": "Команда считается legacy и удаляется без замены."
+      "reason": "Планируем удаление без замены. Сейчас только скрываем из справки."
     },
     {
       "path": "db schema ls",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
       "replacement": "ydb scheme ls",
-      "reason": "Функциональность уже покрыта public API и ydb CLI."
+      "reason": "Общий клиент показывает список объектов по имени, но не внутренние ID. Старый листинг пока остаётся доступен."
     },
     {
       "path": "db schema mkdir",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
       "replacement": "ydb scheme mkdir",
       "reason": "Функциональность уже покрыта public API и ydb CLI."
     },
     {
       "path": "db schema table",
-      "action": "remove-tree",
+      "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "ydb table",
-      "reason": "Функциональность уже покрыта public API и ydb CLI."
+      "reason": "В общем клиенте простое копирование и вывод допустимых параметров создания таблиц относятся к разным веткам."
+    },
+    {
+      "path": "db schema table copy",
+      "action": "hide",
+      "decision": "accepted",
+      "replacement": "ydb scheme cp SRC DST; для атомарного копирования набора — ydb tools copy",
+      "reason": "Скрываем старый путь после добавления простого cp через TableService.CopyTable."
+    },
+    {
+      "path": "db schema table options",
+      "action": "hide",
+      "decision": "accepted",
+      "replacement": "ydb table options",
+      "reason": "Показывает профили и политики создания таблиц, а не настройки конкретной таблицы."
     },
     {
       "path": "db schema execute",
       "action": "hide",
       "decision": "accepted",
-      "replacement": "Пока нет",
-      "reason": "Пока команда продолжает работать только по старому скрытому пути. Если операция станет public API, пользовательское место для неё — ydb CLI, а не новое поддерево ydbd admin."
+      "replacement": "ydbd internal schema execute (предварительное имя)",
+      "reason": "Переносим обработчик внутреннего protobuf SchemeShard в служебную ветку ydbd, не в публичный клиент. Старый путь остаётся рабочим."
+    },
+    {
+      "path": "internal schema execute",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Предлагаемый новый путь для ydbd db schema execute. Команда по-прежнему принимает внутренний protobuf SchemeShard."
     },
     {
       "path": "db schema user-attribute",
       "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "Public API и ydb CLI после принятия решения",
-      "reason": "Старый путь пока остаётся скрытым. Сначала выясняем необходимость функциональности: если она нужна, добавляем недостающее в public API и YDB CLI; иначе удаляем без замены."
+      "replacement": "Для таблиц и БД — команды соответствующего типа",
+      "reason": "Произвольные каталоги и другие типы этими командами не покрыты. Скрытие старого пути не отключает чтение и запись их атрибутов."
     },
     {
       "path": "discovery",
-      "action": "remove-tree",
+      "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "ydb discovery / public Discovery API",
-      "reason": "Функциональность уже доступна через public API и ydb CLI."
+      "replacement": "ydb discovery list",
+      "reason": "Список эндпоинтов уже доступен. Для вывода локации ответившей ноды добавляем --show-discovery-location; без опции вывод ydb не меняется."
     },
     {
       "path": "whoami",
-      "action": "remove",
+      "action": "hide",
       "decision": "accepted",
       "replacement": "ydb discovery whoami",
       "reason": "Функциональность уже доступна через public API и ydb CLI."

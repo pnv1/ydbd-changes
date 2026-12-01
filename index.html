@@ -12,7 +12,7 @@
     <div class="diff-toolbar">
       <div class="intro-heading">
         <div>
-          <code class="diff-title">Рефакторинг структуры команд ydbd</code>
+          <h1 class="diff-title">Рефакторинг структуры команд <code>ydbd</code></h1>
           <p class="intro-lead">Целевая граница ответственности:</p>
         </div>
         <label class="description-toggle">
@@ -21,33 +21,45 @@
         </label>
       </div>
       <ul class="responsibility-list">
-        <li><code>ydbd</code><span><code>server</code>, локальные <code>config validate</code> и <code>bs disk</code>, а также общий YDB CLI в <code>client</code></span></li>
+        <li><code>ydbd</code><span>сервер, локальные файлы и диски, служебные операции в <code>internal</code> и встроенный YDB CLI в <code>client</code></span></li>
         <li><code>ydb</code><span>та же реализация клиентских команд, что и <code>ydbd client</code>: работа с YDB через public API, общие профили</span></li>
         <li><code>ydbops</code><span>эксплуатационные операции, в том числе с SSH, Kubernetes и другой внешней инфраструктурой</span></li>
       </ul>
-      <div class="color-legend" aria-label="Обозначения цветов">
-        <span class="intro-rule removed">Выводим старую команду из эксплуатации</span>
-        <span class="intro-rule hidden">Скрываем старый путь</span>
-        <span class="intro-rule deprecated">Сейчас оставляем, но планируем депрекейтить</span>
-        <span class="intro-rule added">Добавляем новый путь</span>
-      </div>
-      <p class="proposal-summary">Справа — план публичной справки. Отсутствие старого пути не означает, что его код уже удалён: скрытие, отключение и удаление реализации — разные этапы.</p>
     </div>
 
     <section class="horizon-switch" aria-labelledby="horizon-label">
       <div class="horizon-heading">
         <span id="horizon-label">Горизонт изменений</span>
         <div class="segmented-control" role="group" aria-label="Выбрать горизонт изменений">
-          <button type="button" class="horizon-button is-active" data-proposal="near-term" aria-controls="diff" aria-pressed="true">Что можно сделать в ближайшее время</button>
+          <button type="button" class="horizon-button is-active" data-proposal="near-term" aria-controls="diff" aria-pressed="true">План 2026Q4</button>
           <button type="button" class="horizon-button" data-proposal="target" aria-controls="diff" aria-pressed="false">К чему стремиться</button>
         </div>
       </div>
       <p id="proposal-summary" class="proposal-summary" aria-live="polite"></p>
+      <div id="quarter-controls">
+        <div class="color-legend" aria-label="Как читать план квартала">
+          <span class="intro-rule removed">− Скрываем из <code>ydbd --help</code></span>
+          <span class="intro-rule added">+ Новый путь</span>
+          <span class="intro-rule modified">~ Дополняем команду</span>
+          <span class="intro-rule reference">Штриховка — ветки в <code>ydbd</code> не было. Для сравнения показан отдельный <code>ydb</code>.</span>
+        </div>
+        <nav class="diff-shortcuts" aria-label="Переход по дереву">
+          Перейти к изменениям
+          <button type="button" data-jump="client">в YDB CLI</button>
+          <button type="button" data-jump="admin">в старых командах ydbd</button>
+        </nav>
+      </div>
+      <div id="target-legend" class="color-legend" aria-label="Как читать целевое дерево" hidden>
+        <span class="intro-rule removed">Выводим старую команду из эксплуатации</span>
+        <span class="intro-rule hidden">Скрываем старый путь</span>
+        <span class="intro-rule deprecated">Сейчас оставляем, но планируем депрекейтить</span>
+        <span class="intro-rule added">Добавляем новый путь</span>
+      </div>
     </section>
 
     <div class="diff-head">
       <div>Текущее состояние</div>
-      <div id="target-heading">Ближайшее состояние</div>
+      <div id="target-heading">План 2026Q4</div>
     </div>
 
     <section id="diff" class="diff hide-descriptions" aria-label="Изменения структуры команд">

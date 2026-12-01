@@ -3,14 +3,15 @@
   "id": "target",
   "title": "Целевая структура команд ydbd",
   "columnLabel": "Целевое состояние",
-  "summary": "Четыре корневые команды: server, client, config и blobstorage (bs). client — всё общее дерево YDB CLI, включая admin; оно показано одной строкой. Корневого admin больше нет. config validate и bs disk остаются локальными; имя disk сохраняется. Это целевое публичное дерево, не уже реализованные изменения.",
-  "principle": "Клиентские операции реализуются один раз в YDB CLI и доступны как ydb … и ydbd client …. Вне client — запуск сервера и локальные инструменты; ydbops продолжает работать с внешней инфраструктурой.",
-  "rootOrder": ["server", "client", "config", "blobstorage"],
+  "summary": "В корне остаются server, встроенный client, служебная ветка internal и локальные config и blobstorage. Здесь весь общий YDB CLI показан одной строкой; его изменения видны в плане квартала.",
+  "principle": "Команды public API реализуются один раз в YDB CLI и доступны как ydb … и ydbd client …. Служебный db schema execute не переносится в public API.",
+  "rootOrder": ["server", "client", "internal", "config", "blobstorage"],
   "targetNodes": {
     "client": {
       "description": "YDB CLI (shared implementation)",
       "subtreeSummary": "полное дерево YDB CLI, включая admin"
     },
+    "internal schema execute": { "description": "Execute schema protobuf", "subtreeSummary": "предварительное имя" },
     "blobstorage": {
       "aliases": ["bs"],
       "description": "Local BlobStorage tools"
@@ -21,6 +22,12 @@
     }
   },
   "changes": [
+    {
+      "path": "internal schema execute",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Служебную команду db schema execute переносим сюда, а не в общий клиент: она работает с внутренним форматом SchemeShard."
+    },
     {
       "path": "client",
       "action": "add",
@@ -55,6 +62,12 @@
       "decision": "accepted",
       "replacement": "Public API и общий YDB CLI; точный путь ещё не согласован",
       "reason": "init применяет конфигурацию к BSController по сети, поэтому не остаётся среди локальных корневых инструментов. До переноса нужно покрыть сценарии kubernetes operator и kikimr_slice в public API и общем YDB CLI. Даже --dry-run отправляет запрос с rollback, а не выполняет только локальную проверку."
+    },
+    {
+      "path": "admin blobstorage config invoke",
+      "action": "remove",
+      "decision": "accepted",
+      "reason": "Это долгосрочная цель, не изменение текущего квартала. После завершения работ над public API BSController нужно определить, чем заменить используемые вызовы для хостов и пулов. До этого invoke остаётся в справке и работает как прежде."
     },
     {
       "path": "admin blobstorage genconfig",
@@ -108,8 +121,8 @@
       "path": "db schema execute",
       "action": "remove",
       "decision": "accepted",
-      "replacement": "Пока нет",
-      "reason": "В целевом публичном дереве нет старого пути db schema execute. До прекращения поддержки нужно выяснить потребности дежурных: если операция нужна, сначала предоставить её через public API и общий YDB CLI (ydb / ydbd client). Новый временный путь ydbd admin scheme не создаём."
+      "replacement": "ydbd internal schema execute (предварительное имя)",
+      "reason": "Служебная операция остаётся в серверном бинарнике. Предоставлять произвольные внутренние операции SchemeShard через public API не планируется."
     },
     {
       "path": "db schema user-attribute",

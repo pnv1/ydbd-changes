@@ -3,13 +3,16 @@ const descriptionToggle = document.querySelector("#description-toggle");
 const proposalSummary = document.querySelector("#proposal-summary");
 const proposalButtons = [...document.querySelectorAll("[data-proposal]")];
 const targetHeading = document.querySelector("#target-heading");
+const quarterControls = document.querySelector("#quarter-controls");
+const targetLegend = document.querySelector("#target-legend");
 
 let proposal;
 let currentState;
 let commandNotes = {};
+let clientComparison;
 let activeMode = "near-term";
 const proposals = new Map();
-const collapsedPaths = new Set();
+const collapsedPaths = new Set(["admin console"]);
 const expandedComments = new Set();
 
 function escapeHtml(value = "") {
@@ -48,15 +51,15 @@ function inheritedChange(path) {
     .sort((left, right) => right.path.length - left.path.length)[0];
 }
 
-function markTree(nodes, parentPath = "") {
+function markTree(nodes, parentPath = "", includeProposal = true) {
   return nodes.map(node => {
     const path = fullPath(parentPath, node.name);
     return {
       ...node,
       path,
       sourcePath: node.sourcePath || path,
-      change: exactChange(path) || inheritedChange(path),
-      children: markTree(node.children || [], path)
+      change: includeProposal ? exactChange(path) || inheritedChange(path) : undefined,
+      children: markTree(node.children || [], path, includeProposal)
     };
   });
 }
@@ -156,6 +159,76 @@ function buildTargetTree(currentTree) {
   return target;
 }
 
+// The standalone snapshot is a reference, never a command in the actual ydbd baseline.
+function prepareClient(snapshot, plan) {
+  const root = {
+    name: "client", path: "client", children: markTree(snapshot.commands, "client", false)
+  };
+  const after = cloneTree([root])[0];
+  const update = after.children.findIndex(node => node.name === "update");
+  if (update >= 0) after.children.splice(update, 1); // only standalone ydb updates itself
+
+  function reference(node) {
+    node.reference = true;
+    node.children.forEach(reference);
+  }
+  reference(root);
+  root.badge = "В текущем ydbd этой ветки нет";
+  root.detail = snapshot.source;
+  const standaloneUpdate = findNode(root.children, "client update");
+  if (standaloneUpdate) standaloneUpdate.badge = "только отдельный ydb";
+  after.badge = "встроенный ydb";
+  after.change = { path: "client", action: "embed", reason: "Команды общего клиента можно вызвать как ydb … или как ydbd client …. Профили общие; встроенный клиент обновляется вместе с сервером." };
+
+  const expanded = new Set(["client"]);
+  const updates = [...plan.changes, {
+    path: "version", kind: "modify", detail: "+ версия сборки",
+    reason: "Во встроенном клиенте version показывает версию YDB CLI и серверную сборку. Версия отдельного ydb от неё не зависит."
+  }];
+  for (const change of updates) {
+    let node = after;
+    const segments = change.path.split(" ");
+    for (const [index, name] of segments.entries()) {
+      expanded.add(node.path);
+      let child = node.children.find(item => item.name === name);
+      if (!child) {
+        if (change.kind !== "add") throw new Error(`client-plan.json: нет команды ${change.path}`);
+        child = { name, path: fullPath(node.path, name), children: [], newInQuarter: true };
+        node.children.push(child);
+      } else if (index === segments.length - 1 && change.kind === "add" &&
+                 findNode(root.children, child.path)) {
+        throw new Error(`client-plan.json: команда ${change.path} уже есть в ydb`);
+      }
+      node = child;
+    }
+    node.change = { path: node.path, action: change.kind, reason: change.reason };
+    node.badge = change.label;
+    node.detail = change.detail;
+    if (change.aliases) node.aliases = change.aliases;
+  }
+  function setDefaults(node) {
+    if (node.children.length && !expanded.has(node.path)) collapsedPaths.add(node.path);
+    // Lead each group with its additions; preserve order among the existing
+    // siblings so the two columns continue to align as an ordinary diff.
+    node.children.sort((a, b) => Number(!!b.newInQuarter) - Number(!!a.newInQuarter));
+    node.children.forEach(setDefaults);
+  }
+  setDefaults(after);
+  return { before: root, after };
+}
+
+function comparisonTrees(current) {
+  const before = markTree(current.commands);
+  const after = buildTargetTree(before);
+  if (activeMode === "near-term") {
+    // Keep both copies on the same row, immediately after server.
+    for (const [nodes, client] of [[before, clientComparison.before], [after, clientComparison.after]]) {
+      nodes.splice(nodes.findIndex(node => node.name === "server") + 1, 0, client);
+    }
+  }
+  return { before, after };
+}
+
 function visibleChildren(node, target) {
   return (node.children || []).filter(child => !target || hasVisibleTarget(child));
 }
@@ -175,7 +248,7 @@ function flatten(nodes, target, guides = [], root = false, laneKeys = []) {
       laneKeys,
       isLast,
       isRoot: root,
-      childCount: children.length,
+      childCount: root ? children.filter(child => !child.reference).length : children.length,
       collapsible: children.length > 0,
       collapseKey,
       collapsed
@@ -222,7 +295,8 @@ function lcsDiff(left, right) {
   while (i < left.length || j < right.length) {
     if (i < left.length && j < right.length && left[i].path === right[j].path) {
       const action = left[i].change?.action;
-      const type = action === "deprecate" || action === "deprecate-tree" || action === "question"
+      const type = right[j].change?.action === "modify" ? "modified"
+        : activeMode !== "near-term" && (action === "deprecate" || action === "deprecate-tree" || action === "question")
         ? "deprecated"
         : "same";
       diff.push({ left: left[i], right: right[j], type });
@@ -237,7 +311,8 @@ function lcsDiff(left, right) {
       j += 1;
     } else {
       const action = left[i].change?.action;
-      const type = action === "hide" || action === "hide-tree" || action === "move"
+      const type = left[i].reference ? "reference" :
+        activeMode !== "near-term" && (action === "hide" || action === "hide-tree" || action === "move")
         ? "hidden"
         : "removed";
       diff.push({ left: left[i], right: null, type });
@@ -248,10 +323,10 @@ function lcsDiff(left, right) {
 }
 
 function commentFor(node, side) {
-  if (!node) return null;
+  if (!node || node.reference) return null;
   const context = commandNotes[node.sourcePath || node.path];
   const moved = node.change?.action === "move";
-  const added = node.change?.action === "add";
+  const added = ["add", "modify", "embed"].includes(node.change?.action);
   // Keep a single comment on the relevant side; moves carry their context
   // to the new path. Facts do not participate in tree visibility or coloring.
   if (side !== (moved || added ? "after" : "before")) return null;
@@ -296,7 +371,15 @@ function renderCommentButton(node, side) {
 }
 
 function commentPresentation(comment, side) {
-  if (comment.action === "add") return { tone: "added", status: "Новое поддерево" };
+  if (comment.action === "add") return { tone: "added", status: "Новый путь" };
+  if (comment.action === "embed") return { tone: "neutral", status: "Встроенный клиент" };
+  if (comment.action === "modify") return { tone: "modified", status: "Изменение команды" };
+  if (activeMode === "near-term" && ["remove", "remove-tree", "hide", "hide-tree"].includes(comment.action)) {
+    return { tone: "removed", status: "Скрываем из --help" };
+  }
+  if (activeMode === "near-term" && ["deprecate", "deprecate-tree", "question"].includes(comment.action)) {
+    return { tone: "neutral", status: "Оставляем в справке" };
+  }
   if (comment.action === "move") return { tone: side === "after" ? "added" : "hidden", status: side === "after" ? "Новый путь" : "Скрываем старый путь" };
   if (comment.action === "hide" || comment.action === "hide-tree") return { tone: "hidden", status: "Скрываем" };
   if (comment.action === "remove" || comment.action === "remove-tree") return { tone: "removed", status: "Удаляем" };
@@ -319,7 +402,7 @@ function renderInlineCommentCell(node, side) {
     ? ` · для ветки ${comment.inheritedFrom}`
     : "";
   const reason = comment.reason
-    ? `<p class="inline-comment-text"><span class="inline-comment-decision">${activeMode === "target" ? "Целевое состояние" : "Ближайший этап"}${escapeHtml(scope)}:</span> ${formatComment(comment.reason)}</p>`
+    ? `<p class="inline-comment-text"><span class="inline-comment-decision">${activeMode === "target" ? "Целевое состояние" : "План 2026Q4"}${escapeHtml(scope)}:</span> ${formatComment(comment.reason)}</p>`
     : "";
   const replacement = comment.replacement
     ? `<p class="inline-comment-replacement">Замена: ${escapeHtml(comment.replacement)}</p>`
@@ -338,13 +421,13 @@ function renderInlineCommentCell(node, side) {
     </div>`;
 }
 
-function renderInlineCommentRow(line) {
+function renderInlineCommentRow(line, rowClass) {
   const leftExpanded = line.left && commentFor(line.left, "before") && expandedComments.has(commentKey(line.left, "before"));
   const rightExpanded = line.right && commentFor(line.right, "after") && expandedComments.has(commentKey(line.right, "after"));
   if (!leftExpanded && !rightExpanded) return "";
 
   return `
-    <div class="diff-row inline-comment-row">
+    <div class="diff-row inline-comment-row${rowClass}">
       ${renderInlineCommentCell(line.left, "before")}
       ${renderInlineCommentCell(line.right, "after")}
     </div>`;
@@ -371,8 +454,8 @@ function renderGhostCell(activeDepths = []) {
 function renderCell(node, type, side, ghostDepths = []) {
   if (!node) return renderGhostCell(ghostDepths);
 
-  const cellType = type === "same" ? "" : type;
-  const marker = type === "removed" || type === "hidden" ? "−" : type === "added" ? "+" : type === "deprecated" ? "~" : "";
+  const cellType = node.reference ? "reference" : type === "same" ? "" : type;
+  const marker = cellType === "removed" || cellType === "hidden" ? "−" : cellType === "added" ? "+" : ["modified", "deprecated"].includes(cellType) ? "~" : "";
   const aliases = node.aliases?.length ? `<span class="aliases">(${escapeHtml(node.aliases.join(", "))})</span>` : "";
   // A shared external tree is not a leaf command. Keep this qualification
   // visible even when optional descriptions are switched off.
@@ -384,9 +467,11 @@ function renderCell(node, type, side, ghostDepths = []) {
     ? `<button class="collapse-button" type="button" data-collapse="${escapeHtml(node.collapseKey)}" aria-expanded="${!node.collapsed}" aria-label="${node.collapsed ? "Развернуть" : "Свернуть"} ${escapeHtml(node.path)}">${node.collapsed ? "▸" : "▾"}</button>`
     : "";
   const count = node.collapsed ? `<span class="child-count">${node.childCount}</span>` : "";
+  const detail = node.detail ? `<span class="command-detail">${escapeHtml(node.detail)}</span>` : "";
+  const badge = node.badge ? `<span class="command-badge">${escapeHtml(node.badge)}</span>` : "";
 
   return `
-    <div class="diff-cell ${cellType}" data-side="${side}">
+    <div class="diff-cell ${cellType}" data-side="${side}" data-path="${escapeHtml(node.path)}">
       <span class="marker" aria-hidden="true">${marker}</span>
       <div class="command">
         <span class="tree-prefix" aria-hidden="true">${guides}${connector}</span>
@@ -395,6 +480,8 @@ function renderCell(node, type, side, ghostDepths = []) {
         ${aliases}
         ${subtreeSummary}
         ${count}
+        ${badge}
+        ${detail}
         ${description}
       </div>
       ${renderCommentButton(node, side)}
@@ -414,6 +501,9 @@ function lanesAtBoundary(node, direction) {
   const connectorContinues = direction === "before" || !node.isLast;
   if (!node.isRoot && connectorContinues && currentLane) {
     lanes.set(currentLane, currentDepth);
+  }
+  if (direction === "after" && node.collapsible && !node.collapsed) {
+    lanes.set(node.path, node.isRoot ? 0 : currentDepth + 1);
   }
 
   return lanes;
@@ -451,19 +541,22 @@ function calculateGhostLanes(lines, side) {
 }
 
 function renderDiff(current) {
-  const currentTree = markTree(cloneTree(current.commands));
-  const targetTree = buildTargetTree(currentTree);
-  const lines = lcsDiff(flatten(withRoot(currentTree), false, [], true), flatten(withRoot(targetTree), true, [], true));
+  const { before, after } = comparisonTrees(current);
+  const lines = lcsDiff(flatten(withRoot(before), false, [], true), flatten(withRoot(after), true, [], true));
   const leftGhosts = calculateGhostLanes(lines, "left");
   const rightGhosts = calculateGhostLanes(lines, "right");
 
   diffElement.innerHTML = lines.map((line, index) => {
+    // Include left-side gaps opposite new client commands, but not gaps in the native tree.
+    const rowClass = activeMode === "near-term" &&
+      (line.left?.reference || (!line.left && line.right?.path.startsWith("client ")))
+      ? " client-reference-row" : "";
     const commandRow = `
-      <div class="diff-row">
+      <div class="diff-row${rowClass}">
         ${renderCell(line.left, line.type === "added" ? "same" : line.type, "before", leftGhosts[index])}
         ${renderCell(line.right, line.type === "removed" || line.type === "hidden" ? "same" : line.type, "after", rightGhosts[index])}
       </div>`;
-    return commandRow + renderInlineCommentRow(line);
+    return commandRow + renderInlineCommentRow(line, rowClass);
   }).join("");
 }
 
@@ -478,6 +571,8 @@ function renderActiveMode() {
   });
   proposalSummary.textContent = proposal.summary || proposal.principle || "";
   targetHeading.textContent = proposal.columnLabel || "Предлагаемое состояние";
+  quarterControls.hidden = activeMode !== "near-term";
+  targetLegend.hidden = activeMode !== "target";
   diffElement.dataset.proposal = activeMode;
   renderDiff(currentState);
 }
@@ -512,26 +607,36 @@ descriptionToggle.addEventListener("change", () => {
   diffElement.classList.toggle("hide-descriptions", !descriptionToggle.checked);
 });
 
-Promise.all([
-  fetch("current-state.json", { cache: "no-cache" }).then(response => {
-    if (!response.ok) throw new Error("current-state.json");
-    return response.json();
-  }),
-  fetch("proposed-state.json", { cache: "no-cache" }).then(response => {
-    if (!response.ok) throw new Error("proposed-state.json");
-    return response.json();
-  }),
-  fetch("target-state.json", { cache: "no-cache" }).then(response => {
-    if (!response.ok) throw new Error("target-state.json");
-    return response.json();
-  }),
-  fetch("command-notes.json", { cache: "no-cache" }).then(response => {
-    if (!response.ok) throw new Error("command-notes.json");
-    return response.json();
-  })
-]).then(([current, nearTermProposal, targetProposal, notes]) => {
+quarterControls.addEventListener("click", event => {
+  const button = event.target.closest("[data-jump]");
+  if (!button || !currentState) return;
+  const path = button.dataset.jump;
+  collapsedPaths.delete("ydbd");
+  collapsedPaths.delete(path);
+  renderActiveMode();
+  const cell = diffElement.querySelector(`[data-side="after"][data-path="${path}"]`);
+  cell?.scrollIntoView({ block: "start" });
+  cell?.querySelector("button")?.focus({ preventScroll: true });
+});
+
+const offlineData = document.querySelector("#diff-data");
+const embeddedFiles = offlineData ? JSON.parse(offlineData.textContent) : null;
+async function loadJSON(file) {
+  if (embeddedFiles) {
+    if (!Object.hasOwn(embeddedFiles, file)) throw new Error(file);
+    return embeddedFiles[file];
+  }
+  const response = await fetch(file, { cache: "no-cache" });
+  if (!response.ok) throw new Error(file);
+  return response.json();
+}
+
+Promise.all(["current-state.json", "proposed-state.json", "target-state.json",
+  "command-notes.json", "client-current.json", "client-plan.json"].map(loadJSON)
+).then(([current, nearTermProposal, targetProposal, notes, snapshot, plan]) => {
   proposals.set("near-term", nearTermProposal);
   proposals.set("target", targetProposal);
+  clientComparison = prepareClient(snapshot, plan);
   currentState = current;
   commandNotes = notes.notes;
   renderActiveMode();
