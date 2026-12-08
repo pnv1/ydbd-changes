@@ -1,0 +1,581 @@
+{
+  "client version": {
+    "usage": "ydbd client version",
+    "examples": [
+      "ydbd client version"
+    ]
+  },
+  "client discovery list": {
+    "usage": "ydb discovery list [--show-discovery-location]",
+    "options": [
+      "--show-discovery-location — дополнительно вывести локацию ноды, ответившей на запрос. Без флага прежний формат списка эндпоинтов сохраняется."
+    ],
+    "examples": [
+      "ydb -d /Root discovery list --show-discovery-location"
+    ],
+    "before": [
+      "ydbd discovery list -d /Root"
+    ]
+  },
+  "client scheme cp": {
+    "usage": "ydb scheme cp SRC DST [-r] [--best-effort]",
+    "options": [
+      "-r, --recursive — скопировать каталог. В первой версии поддержаны пустые каталоги и каталоги со строковыми таблицами; без --best-effort неподдерживаемые объекты отклоняются до начала копирования.",
+      "--best-effort — скопировать поддерживаемые таблицы, перечислить пропуски и ошибки; при неполной копии код возврата ненулевой. Общей транзакции между таблицами нет.",
+      "copy — альтернативное имя команды cp."
+    ],
+    "examples": [
+      "ydb scheme cp orders orders-copy",
+      "ydb scheme cp -r --best-effort sales sales-copy"
+    ],
+    "before": [
+      "ydbd db schema table copy --src /Root/orders --dst /Root/orders-copy"
+    ]
+  },
+  "client scheme rm": {
+    "usage": "ydb scheme rm PATH [-r]",
+    "options": [
+      "-r — удалить дерево поддерживаемых объектов. Без флага удаляется один объект, не каталог. Для пустого каталога остаётся scheme rmdir; удаление БД — отдельная операция."
+    ],
+    "examples": [
+      "ydb scheme rm orders-copy",
+      "ydb scheme rm -r sales-copy"
+    ],
+    "before": [
+      "ydbd db schema drop /Root/orders-copy"
+    ]
+  },
+  "client scheme permissions chown": {
+    "usage": "ydb scheme permissions chown PATH USER [--recursive]",
+    "options": [
+      "--recursive — сменить владельца также у потомков. Чтобы выводить обрабатываемые пути, используйте корневой ydb -v."
+    ],
+    "examples": [
+      "ydb scheme permissions chown /Root/sales alice --recursive"
+    ],
+    "before": [
+      "ydbd db schema chown alice /Root/sales -R"
+    ]
+  },
+  "client scheme ls": {
+    "usage": "ydb scheme ls [PATH]",
+    "examples": [
+      "ydb scheme ls /local/rfc_demo"
+    ],
+    "before": [
+      "ydbd db schema ls /local/rfc_demo"
+    ],
+    "targetUsage": "ydb scheme ls [PATH] [--show-id]",
+    "targetOptions": [
+      "--show-id — выводить рядом с именем ID вида [SchemeShard:локальный_номер]."
+    ],
+    "targetExamples": [
+      "ydb scheme ls /local/rfc_demo --show-id"
+    ]
+  },
+  "client scheme describe": {
+    "usage": "ydb scheme describe PATH",
+    "examples": [
+      "ydb scheme describe /local/rfc_demo/orders"
+    ],
+    "before": [
+      "ydbd db schema describe /local/rfc_demo/orders"
+    ],
+    "targetUsage": "ydb scheme describe (PATH | --id ID) [--show-id]",
+    "targetOptions": [
+      "--show-id — показать ID объекта, например [72057594046678944:43].",
+      "--id ID — вернуть путь и описание объекта по ID вместо пути. На входе допустимы обе формы: со скобками и без."
+    ],
+    "targetExamples": [
+      "ydb scheme describe /local/rfc_demo/orders --show-id",
+      "ydb scheme describe --id 72057594046678944:43",
+      "ydb scheme describe --id '[72057594046678944:43]'"
+    ]
+  },
+  "client scheme user-attributes list": {
+    "usage": "ydb scheme user-attributes list PATH",
+    "examples": [
+      "ydb scheme user-attributes list /Root/sales"
+    ],
+    "before": [
+      "ydbd db schema attribute get /Root/sales"
+    ]
+  },
+  "client scheme user-attributes get": {
+    "usage": "ydb scheme user-attributes get PATH KEY",
+    "examples": [
+      "ydb scheme user-attributes get /Root/sales team"
+    ]
+  },
+  "client scheme user-attributes set": {
+    "usage": "ydb scheme user-attributes set PATH KEY=VALUE",
+    "options": [
+      "KEY= — пустое значение не удаляет ключ."
+    ],
+    "examples": [
+      "ydb scheme user-attributes set /Root/sales team=payments"
+    ],
+    "before": [
+      "ydbd db schema attribute set /Root/sales team=payments"
+    ]
+  },
+  "client scheme user-attributes delete": {
+    "usage": "ydb scheme user-attributes delete PATH KEY",
+    "examples": [
+      "ydb scheme user-attributes delete /Root/sales team"
+    ],
+    "before": [
+      "ydbd db schema attribute del /Root/sales team"
+    ]
+  },
+  "internal scheme execute": {
+    "usage": "ydbd internal scheme execute SCHEMA_PROTO [--txid]",
+    "options": [
+      "SCHEMA_PROTO — файл с внутренним TModifyScript либо сам protobuf в текстовом виде.",
+      "-t, --txid — напечатать ID транзакции, если сервер его вернул. Это перенос существующей служебной команды, не публичный API."
+    ],
+    "examples": [
+      "ydbd internal scheme execute schema-script.pb.txt --txid"
+    ],
+    "before": [
+      "ydbd db schema execute schema-script.pb.txt --txid"
+    ]
+  },
+  "client admin database list": {
+    "usage": "ydb admin database list [--format json]",
+    "options": [
+      "--format json — машинный вывод. По умолчанию вывод для человека.",
+      "Команда относится ко всему кластеру. Подключение — к корню домена либо без -d, если это разрешает endpoint. Путь отдельной БД в -d приводит к ошибке, а не фильтрует результат. Опции --database-path нет."
+    ],
+    "examples": [
+      "ydb -p prod-root admin database list"
+    ],
+    "before": [
+      "ydbd admin database list"
+    ]
+  },
+  "client admin database options": {
+    "usage": "ydb admin database options [--format json]",
+    "options": [
+      "--format json — машинный вывод. По умолчанию вывод для человека.",
+      "Команда относится ко всему кластеру. Подключение — к корню домена либо без -d, если это разрешает endpoint. Путь отдельной БД в -d приводит к ошибке, а не фильтрует результат. Опции --database-path нет."
+    ],
+    "examples": [
+      "ydb -p prod-root admin database options --format json"
+    ],
+    "before": [
+      "ydbd admin database options"
+    ]
+  },
+  "client admin database status": {
+    "usage": "ydb admin database status [--database-path PATH] [--format json]",
+    "options": [
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
+      "--format json — машинный вывод. По умолчанию вывод для человека."
+    ],
+    "examples": [
+      "ydb -p orders admin database status --format json"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders status"
+    ]
+  },
+  "client admin database create": {
+    "usage": "ydb admin database create --database-path PATH [опции создания | --file FILE]",
+    "options": [
+      "--database-path PATH — обязательный абсолютный путь к БД.",
+      "--storage-units KIND:COUNT — число групп указанного вида; можно повторять для разных видов.",
+      "--attribute KEY=VALUE — атрибут создаваемой БД; можно повторять.",
+      "--shared — создать БД с общими ресурсами.",
+      "--serverless-from SHARED_PATH — создать serverless-БД на ресурсах существующей shared-БД; альтернатива --shared.",
+      "--no-tx — не инициализировать сервисы обработки транзакций; только для обычной БД.",
+      "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
+      "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
+      "--file FILE — вместо опций изменения прочитать YAML; «-» означает stdin. Путь к БД задаётся отдельно.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "Команда ждёт завершения операции создания, а не запуска вычислительных нод."
+    ],
+    "examples": [
+      "ydb -p prod-root admin database create --database-path /Root/orders --storage-units ssd:5",
+      "ydb -p prod-root admin database create --database-path /Root/orders --file create.yaml"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders create ssd:5"
+    ]
+  },
+  "client admin database alter": {
+    "usage": "ydb admin database alter [--database-path PATH] (опции изменения | --file FILE)",
+    "options": [
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
+      "--add-storage-units KIND:COUNT, --remove-storage-units KIND:COUNT — добавить или убрать указанное число групп. Это изменение количества, а не новый итог.",
+      "--add-compute-units kind=…,zone=…,count=… — запросить вычислительные слоты.",
+      "--remove-compute-units kind=…,zone=…,count=… — уменьшить число запрошенных слотов.",
+      "--register-compute-unit host=…,port=…,kind=… — учесть уже выделенный узел.",
+      "--deregister-compute-unit host=…,port=… — снять узел с учёта. Ресурсные опции можно повторять; изменения отправляются одним запросом.",
+      "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
+      "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
+      "--file FILE — вместо опций изменения прочитать YAML; «-» означает stdin. Путь к БД задаётся отдельно.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "--expected-generation N — применить изменение только к указанной версии настроек БД."
+    ],
+    "examples": [
+      "ydb -p orders admin database alter --add-storage-units ssd:2",
+      "ydb -p orders admin database alter --remove-storage-units ssd:1",
+      "ydb -p orders admin database alter --add-storage-units ssd:1 --data-size-hard-quota 107374182400"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders pools add ssd:2"
+    ]
+  },
+  "client admin database remove": {
+    "usage": "ydb admin database remove --database-path PATH",
+    "options": [
+      "--database-path PATH — обязательный абсолютный путь к БД.",
+      "-y, --assume-yes — корневая опция: пропустить подтверждение удаления БД со всеми данными."
+    ],
+    "examples": [
+      "ydb -p prod-root admin database remove --database-path /Root/orders"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders remove"
+    ]
+  },
+  "client admin database units add": {
+    "usage": "ydb admin database units add --kind KIND --count N [--zone ZONE] [--database-path PATH]",
+    "options": [
+      "--kind KIND — тип вычислительных ресурсов из database options.",
+      "--count N — на сколько увеличить число запрошенных слотов.",
+      "--zone ZONE — зона размещения.",
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "--expected-generation N — применить изменение только к указанной версии настроек БД."
+    ],
+    "examples": [
+      "ydb -p orders admin database units add --kind compute --count 2 --zone zone-a"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders units add zone-a:compute:2"
+    ]
+  },
+  "client admin database units remove": {
+    "usage": "ydb admin database units remove --kind KIND --count N [--zone ZONE] [--database-path PATH]",
+    "options": [
+      "--kind KIND — тип вычислительных ресурсов из database options.",
+      "--count N — на сколько уменьшить число запрошенных слотов.",
+      "--zone ZONE — зона размещения.",
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "--expected-generation N — применить изменение только к указанной версии настроек БД."
+    ],
+    "examples": [
+      "ydb -p orders admin database units remove --kind compute --count 2 --zone zone-a"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders units remove zone-a:compute:2"
+    ]
+  },
+  "client admin database units register": {
+    "usage": "ydb admin database units register [--database-path PATH] (--kind KIND HOST:PORT... | HOST:PORT:KIND...)",
+    "options": [
+      "--kind KIND — один тип для всех адресов; без этой опции тип обязателен у каждого адреса. У каждого узла свой порт; формы не смешиваются. Один запрос для всего списка, процессы не запускаются.",
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "--expected-generation N — применить изменение только к указанной версии настроек БД."
+    ],
+    "examples": [
+      "ydb -p orders admin database units register --kind c10m50 node1:19001",
+      "ydb -p orders admin database units register --kind c10m50 node1:19001 node1:19002 node2:19003",
+      "ydb -p orders admin database units register node1:19001:c10m50 node1:19002:c16m100"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders units register node1:19001:c10m50"
+    ]
+  },
+  "client admin database units deregister": {
+    "usage": "ydb admin database units deregister [--database-path PATH] HOST:PORT...",
+    "options": [
+      "HOST:PORT — один или несколько адресов без типа. Снять их с учёта, не останавливая процессы.",
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "--expected-generation N — применить изменение только к указанной версии настроек БД."
+    ],
+    "examples": [
+      "ydb -p orders admin database units deregister node1:19001 node1:19002"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders units deregister node1:19001 node1:19002"
+    ]
+  },
+  "client admin database quotas get": {
+    "usage": "ydb admin database quotas get [--database-path PATH] [--name NAME] [--format json]",
+    "options": [
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
+      "--format json — машинный вывод. По умолчанию вывод для человека.",
+      "--name data-size-hard-quota или --name data-size-soft-quota — вывести в stdout только одно число в байтах; неизвестное имя — ошибка."
+    ],
+    "examples": [
+      "ydb -p orders admin database quotas get",
+      "ydb -p orders admin database quotas get --name data-size-hard-quota"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders status"
+    ]
+  },
+  "client admin database quotas set": {
+    "usage": "ydb admin database quotas set [--database-path PATH] [--data-size-hard-quota BYTES] [--data-size-soft-quota BYTES]",
+    "options": [
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
+      "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
+      "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
+      "Укажите хотя бы один порог; неуказанные значения сохраняются.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "--expected-generation N — применить изменение только к указанной версии настроек БД."
+    ],
+    "examples": [
+      "ydb -p orders admin database quotas set --data-size-hard-quota 100500 --data-size-soft-quota 99400"
+    ],
+    "before": [
+      "ydbd admin database /Root/orders quotas change --data-size-hard-quota 100500 --data-size-soft-quota 99400"
+    ]
+  },
+  "client admin node list": {
+    "usage": "ydb admin node list [--host HOST]",
+    "options": [
+      "--host HOST — показать все ноды на этом хосте. Без фильтра — все ноды кластера, известные CMS."
+    ],
+    "examples": [
+      "ydb admin node list",
+      "ydb admin node list --host host-a"
+    ],
+    "before": [
+      "ydbd admin node host-a"
+    ]
+  },
+  "client admin node get": {
+    "usage": "ydb admin node get NODE_ID",
+    "options": [
+      "NODE_ID — числовой ID одной ноды. Специальный старый аргумент «.» (нода, ответившая на запрос) сюда не переносится."
+    ],
+    "examples": [
+      "ydb admin node get 42"
+    ],
+    "before": [
+      "ydbd admin node 42"
+    ]
+  },
+  "client admin node drain": {
+    "usage": "ydb admin node drain (NODE_ID | --host HOST) [--task-id ID] [--wait]",
+    "options": [
+      "--host HOST — определить ID единственной ноды на хосте. Если нод нет или несколько, задача не создаётся.",
+      "--task-id ID — задать ID задачи обслуживания. CLI выведет ID и команду для её отмены.",
+      "--wait — дождаться переселения таблеток; без флага возвращается ID созданной задачи. Это не разрешение выключить хост."
+    ],
+    "examples": [
+      "ydb admin node drain 42 --wait",
+      "ydb -p prod admin node drain --host host-a --task-id maint-42 --wait"
+    ],
+    "before": [
+      "ydbd admin node 42 drain",
+      "ydbd admin tablet drain 42"
+    ]
+  },
+  "client admin node cordon": {
+    "usage": "ydb admin node cordon NODE_ID [--task-id ID]",
+    "options": [
+      "--task-id ID — имя задачи, запрещающей размещение новых таблеток. Уже работающие таблетки не переносятся; drop этой задачи снова разрешает размещение."
+    ],
+    "examples": [
+      "ydb admin node cordon 42 --task-id maint-42"
+    ]
+  },
+  "client admin tablet restart": {
+    "usage": "ydb admin tablet restart TABLET_ID",
+    "examples": [
+      "ydb admin tablet restart 123"
+    ],
+    "before": [
+      "ydbd admin tablet 123 kill"
+    ]
+  },
+  "client admin tablet execute": {
+    "usage": "ydb admin tablet execute TABLET_ID (--program TEXT | --file PATH) [--dry-run]",
+    "options": [
+      "--program TEXT — текст программы MiniKQL для локальной БД таблетки.",
+      "--file PATH — прочитать программу из файла вместо --program.",
+      "--dry-run — проверить программу без применения изменений."
+    ],
+    "examples": [
+      "ydb admin tablet execute 123 --file repair.mkql --dry-run"
+    ],
+    "before": [
+      "ydbd admin tablet 123 execute repair.mkql --dry-run"
+    ]
+  },
+  "client admin tablet scheme-tx": {
+    "usage": "ydb admin tablet scheme-tx TABLET_ID (--changes JSON | --file PATH) [--dry-run] [--print-schema]",
+    "options": [
+      "--changes JSON — изменения схемы локальной БД таблетки.",
+      "--file PATH — прочитать изменения в JSON из файла вместо --changes.",
+      "--dry-run — проверить изменения без применения.",
+      "--print-schema — вывести результирующую схему."
+    ],
+    "examples": [
+      "ydb admin tablet scheme-tx 123 --file changes.json --dry-run --print-schema"
+    ],
+    "before": [
+      "ydbd admin tablet 123 scheme-tx \"$(cat changes.json)\" --dry-run --print-schema"
+    ]
+  },
+  "client admin cluster reassign-tablets": {
+    "usage": "ydb admin cluster reassign-tablets [--storage-pool NAME] [--group-id ID] [опции]",
+    "options": [
+      "--storage-pool NAME, --group-id ID — отобрать каналы по текущему пулу и/или группе. Требуется хотя бы один фильтр; без пула ID группы должен быть ненулевым.",
+      "--max-in-flight N — сколько таблеток обрабатывать одновременно (по умолчанию 1).",
+      "--percent N — доля подходящих таблеток, от 0 до 100 (по умолчанию 100).",
+      "--on-restart — пометить каналы для переназначения при следующем рестарте таблеток.",
+      "--format pretty|proto-json-base64 — формат вывода операции. База подключения выбирает Hive, но не ограничивает выборку одной БД."
+    ],
+    "examples": [
+      "ydb -d /Root/db admin cluster reassign-tablets --storage-pool /Root/db:rot"
+    ],
+    "before": [
+      "# В экспериментальной сборке YDB CLI:\nydb -d /Root/db experimental reassign-tablets --storage-pool /Root/db:rot"
+    ]
+  },
+  "client admin cluster state": {
+    "usage": "ydb admin cluster state",
+    "options": [
+      "Предлагается сводка о нодах, сервисах и дисках. Набор полей и необходимость показывать метки CMS ещё обсуждаются; конкретные флаги не определены."
+    ],
+    "examples": [
+      "ydb admin cluster state"
+    ],
+    "before": [
+      "ydbd cms state"
+    ]
+  },
+  "client admin cluster maintenance lock host": {
+    "usage": "ydb admin cluster maintenance lock host HOST... --duration TIME [--task-id ID] [--independent] [--wait [--wait-timeout TIME]]",
+    "targetUsage": "ydb admin cluster maintenance lock host HOST... --duration TIME [--task-id ID] [--independent] [--wait [--wait-timeout TIME]] [--evict-vdisks]",
+    "options": [
+      "--duration TIME — длительность работ (например, 1h), не срок ожидания разрешения.",
+      "--task-id ID — указать своё имя задачи. Если не задано, CLI сгенерирует уникальное имя и выведет его.",
+      "--independent — аналог старого --allow-partial: разрешения выдаются независимо в одной задаче. По умолчанию все цели разрешаются вместе; для нескольких целей нужна серверная поддержка составной группы.",
+      "--wait — повторять refresh до выдачи разрешения. Без флага PENDING означает, что задача сохранена, но работы начинать нельзя. Для нескольких целей --independent не совмещается с --wait.",
+      "--wait-timeout TIME — ограничить ожидание с --wait. По тайм-ауту задача не удаляется."
+    ],
+    "examples": [
+      "ydb admin cluster maintenance lock host host-01 --duration 1h --wait --wait-timeout 10m",
+      "ydb admin cluster maintenance lock host host-01 host-02 --duration 1h --independent"
+    ],
+    "before": [
+      "ydbd cms request restart host --user ops --duration 60 --schedule host-01",
+      "ydbd cms request restart host --user ops --duration 60 --schedule --allow-partial host-01 host-02"
+    ],
+    "targetOptions": [
+      "--evict-vdisks — перед выдачей разрешения перенести VDisk с хоста. Требуется расширение MaintenanceService; обычные проверки безопасности сохраняются."
+    ],
+    "targetExamples": [
+      "ydb admin cluster maintenance lock host host-01 --duration 1h --evict-vdisks --wait"
+    ]
+  },
+  "client admin cluster maintenance lock node": {
+    "usage": "ydb admin cluster maintenance lock node NODE_ID... --duration TIME [--task-id ID] [--independent] [--wait [--wait-timeout TIME]]",
+    "options": [
+      "--duration TIME — длительность работ (например, 1h), не срок ожидания разрешения.",
+      "--task-id ID — указать своё имя задачи. Если не задано, CLI сгенерирует уникальное имя и выведет его.",
+      "--independent — аналог старого --allow-partial: разрешения выдаются независимо в одной задаче. По умолчанию все цели разрешаются вместе; для нескольких целей нужна серверная поддержка составной группы.",
+      "--wait — повторять refresh до выдачи разрешения. Без флага PENDING означает, что задача сохранена, но работы начинать нельзя. Для нескольких целей --independent не совмещается с --wait.",
+      "--wait-timeout TIME — ограничить ожидание с --wait. По тайм-ауту задача не удаляется."
+    ],
+    "examples": [
+      "ydb admin cluster maintenance lock node 42 57 --duration 30m --independent"
+    ],
+    "before": [
+      "ydbd cms request restart host --user ops --duration 30 --schedule --allow-partial 42 57"
+    ]
+  },
+  "client admin cluster maintenance lock pdisk": {
+    "usage": "ydb admin cluster maintenance lock pdisk --host HOST PATH... --duration TIME [--task-id ID] [--independent] [--wait [--wait-timeout TIME]]",
+    "options": [
+      "--host HOST — имя одного хоста; укажите на нём пути к одному или нескольким физическим дискам.",
+      "--duration TIME — длительность работ (например, 1h), не срок ожидания разрешения.",
+      "--task-id ID — указать своё имя задачи. Если не задано, CLI сгенерирует уникальное имя и выведет его.",
+      "--independent — аналог старого --allow-partial: разрешения выдаются независимо в одной задаче. По умолчанию все цели разрешаются вместе; для нескольких целей нужна серверная поддержка составной группы.",
+      "--wait — повторять refresh до выдачи разрешения. Без флага PENDING означает, что задача сохранена, но работы начинать нельзя. Для нескольких целей --independent не совмещается с --wait.",
+      "--wait-timeout TIME — ограничить ожидание с --wait. По тайм-ауту задача не удаляется."
+    ],
+    "examples": [
+      "ydb admin cluster maintenance lock pdisk --host host-01 --duration 1h --independent --task-id replace-disks-host-01 /dev/disk/by-id/wwn-A /dev/disk/by-id/wwn-B"
+    ],
+    "before": [
+      "ydbd cms request replace device --user ops --host host-01 --duration 60 --schedule --allow-partial /dev/disk/by-id/wwn-A /dev/disk/by-id/wwn-B"
+    ]
+  },
+  "client admin cluster maintenance list": {
+    "usage": "ydb admin cluster maintenance list",
+    "examples": [
+      "ydb admin cluster maintenance list"
+    ],
+    "before": [
+      "ydbd cms request list --user ops"
+    ]
+  },
+  "client admin cluster maintenance get": {
+    "usage": "ydb admin cluster maintenance get TASK",
+    "options": [
+      "TASK — ID новой задачи. Показывает состояния действий и выданные ID, но не запрашивает ожидающие разрешения повторно."
+    ],
+    "examples": [
+      "ydb admin cluster maintenance get replace-disks-host-01"
+    ],
+    "before": [
+      "ydbd cms request get --user ops REQUEST_ID"
+    ]
+  },
+  "client admin cluster maintenance refresh": {
+    "usage": "ydb admin cluster maintenance refresh TASK",
+    "options": [
+      "TASK — ID новой задачи. Повторно запросить ожидающие разрешения; результат приходит сразу, отдельный get не требуется."
+    ],
+    "examples": [
+      "ydb admin cluster maintenance refresh replace-disks-host-01"
+    ],
+    "before": [
+      "ydbd cms request check --user ops REQUEST_ID"
+    ]
+  },
+  "client admin cluster maintenance complete": {
+    "usage": "ydb admin cluster maintenance complete TASK --action-id ID [--action-id ID...]",
+    "options": [
+      "--action-id ID — ID выданного разрешения из get или refresh. Обязателен; можно повторить. Другие действия задачи не затрагиваются."
+    ],
+    "examples": [
+      "ydb admin cluster maintenance complete replace-disks-host-01 --action-id perm-17"
+    ],
+    "before": [
+      "ydbd cms permission done --user ops PERMISSION_ID"
+    ]
+  },
+  "client admin cluster maintenance drop": {
+    "usage": "ydb admin cluster maintenance drop TASK",
+    "options": [
+      "TASK — закрыть всю задачу, включая выданные разрешения. Для drain/cordon снова разрешается размещение на ноде; таблетки обратно не переселяются."
+    ],
+    "examples": [
+      "ydb admin cluster maintenance drop replace-disks-host-01"
+    ]
+  },
+  "client admin cluster maintenance approve": {
+    "usage": "ydb admin cluster maintenance approve TASK",
+    "options": [
+      "TASK — вручную одобрить отложенную задачу. Это предложение для будущего API; допустимые причины отсрочки и полномочия ещё не согласованы."
+    ],
+    "examples": [
+      "ydb admin cluster maintenance approve replace-disks-host-01"
+    ],
+    "before": [
+      "ydbd cms request approve --user ops REQUEST_ID"
+    ]
+  }
+}

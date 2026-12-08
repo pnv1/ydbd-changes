@@ -9,6 +9,7 @@ const targetLegend = document.querySelector("#target-legend");
 let proposal;
 let currentState;
 let commandNotes = {};
+let commandHelp = {};
 let clientComparison;
 let activeMode = "near-term";
 const proposals = new Map();
@@ -117,18 +118,20 @@ function isRemoved(node) {
 
 function hasVisibleTarget(node) {
   if (isRemoved(node)) return false;
-  if (!node.children.length) return true;
+  if (!node.children.length || node.runnable) return true;
   return node.synthetic || node.children.some(hasVisibleTarget);
 }
 
 function buildTargetTree(currentTree) {
   const target = markTree(cloneTree(currentTree));
+  const pendingParents = proposal.changes.filter(change => change.action === "add" && change.decision !== "accepted");
 
   proposal.changes.filter(change => change.decision === "accepted").forEach(change => {
     if (change.action === "move") {
       const source = findNode(currentTree, change.path);
       insertPath(target, change.targetPath.split(" "), source, change);
     } else if (change.action === "add") {
+      if (pendingParents.some(parent => change.path.startsWith(parent.path + " "))) return;
       insertPath(target, change.path.split(" "), null, change);
     }
   });
@@ -139,6 +142,7 @@ function buildTargetTree(currentTree) {
     if (metadata.description !== undefined) node.description = metadata.description;
     if (metadata.aliases !== undefined) node.aliases = metadata.aliases;
     if (metadata.subtreeSummary !== undefined) node.subtreeSummary = metadata.subtreeSummary;
+    if (metadata.runnable) node.runnable = true;
     if (metadata.childOrder) {
       const order = new Map(metadata.childOrder.map((name, index) => [name, index]));
       node.children.sort((left, right) =>
@@ -201,7 +205,16 @@ function prepareClient(snapshot, plan) {
       }
       node = child;
     }
-    node.change = { path: node.path, action: change.kind, reason: change.reason };
+    node.change = { path: node.path, action: change.kind, reason: change.reason, decision: "accepted" };
+    if (change.kind === "hide-tree") {
+      const original = findNode(root.children, node.path);
+      function markHidden(item) {
+        item.change = node.change;
+        item.children.forEach(markHidden);
+      }
+      markHidden(original);
+      original.badge = "Скрываем из --help";
+    }
     node.badge = change.label;
     node.detail = change.detail;
     if (change.aliases) node.aliases = change.aliases;
@@ -323,8 +336,9 @@ function lcsDiff(left, right) {
 }
 
 function commentFor(node, side) {
-  if (!node || node.reference) return null;
+  if (!node || (node.reference && node.change?.action !== "hide-tree")) return null;
   const context = commandNotes[node.sourcePath || node.path];
+  const help = side === "after" && commandHelp[node.path];
   const moved = node.change?.action === "move";
   const added = ["add", "modify", "embed"].includes(node.change?.action);
   // Keep a single comment on the relevant side; moves carry their context
@@ -333,12 +347,16 @@ function commentFor(node, side) {
   const ownChange = moved
     ? node.change.targetPath === node.path
     : node.change?.path === node.path;
-  if (!context && !ownChange) return null;
+  if (!context && !ownChange && !help) return null;
 
   return {
     ...(node.change || { action: "note" }),
-    context: context?.text,
+    // A branch-level replacement is not necessarily a replacement for a leaf
+    // (e.g. creating a lock cannot replace manual approval of an old request).
+    replacement: ownChange || !context ? node.change?.replacement : undefined,
+    context: (activeMode === "target" ? context?.targetText : undefined) ?? context?.text,
     links: context?.links || [],
+    help,
     inheritedFrom: !ownChange ? node.change?.path : null
   };
 }
@@ -367,7 +385,23 @@ function renderCommentButton(node, side) {
   if (!comment) return "";
   const key = commentKey(node, side);
   const expanded = expandedComments.has(key);
-  return `<button class="comment-button" type="button" data-comment="${escapeHtml(key)}" aria-expanded="${expanded}" aria-label="${expanded ? "Скрыть" : "Показать"} комментарий к ${escapeHtml(node.path)}"></button>`;
+  const label = comment.help ? "Справка и примеры" : "Комментарий";
+  return `<button class="comment-button" type="button" data-comment="${escapeHtml(key)}" title="${label}" aria-expanded="${expanded}" aria-label="${label}: ${escapeHtml(node.path)}"></button>`;
+}
+
+function renderHelp(help) {
+  if (!help) return "";
+  const target = activeMode === "target";
+  const examples = (label, lines) => lines?.length
+    ? `<h4>${label}</h4>${lines.map(line => `<pre><code>${escapeHtml(line)}</code></pre>`).join("")}` : "";
+  const options = [...(help.options || []), ...(target ? help.targetOptions || [] : [])];
+  return `<section class="command-help" aria-label="Предлагаемая справка">
+    ${examples("Вызов", [target && help.targetUsage || help.usage])}
+    ${options.length ? `<h4>Аргументы и опции</h4><ul>${options.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
+    ${examples("Было", help.before)}
+    ${examples(help.before?.length ? "Предлагается" : "Примеры", [...help.examples, ...(target ? help.targetExamples || [] : [])])}
+    <a class="help-back" href="#horizon-label">↑ К выбору примера</a>
+  </section>`;
 }
 
 function commentPresentation(comment, side) {
@@ -402,7 +436,7 @@ function renderInlineCommentCell(node, side) {
     ? ` · для ветки ${comment.inheritedFrom}`
     : "";
   const reason = comment.reason
-    ? `<p class="inline-comment-text"><span class="inline-comment-decision">${activeMode === "target" ? "Целевое состояние" : "План 2026Q4"}${escapeHtml(scope)}:</span> ${formatComment(comment.reason)}</p>`
+    ? `<p class="inline-comment-text"><span class="inline-comment-decision">${escapeHtml(proposal.columnLabel)}${escapeHtml(scope)}:</span> ${formatComment(comment.reason)}</p>`
     : "";
   const replacement = comment.replacement
     ? `<p class="inline-comment-replacement">Замена: ${escapeHtml(comment.replacement)}</p>`
@@ -417,6 +451,7 @@ function renderInlineCommentCell(node, side) {
         ${renderCommentLinks(comment.links)}
         ${reason}
         ${replacement}
+        ${renderHelp(comment.help)}
       </article>
     </div>`;
 }
@@ -454,8 +489,9 @@ function renderGhostCell(activeDepths = []) {
 function renderCell(node, type, side, ghostDepths = []) {
   if (!node) return renderGhostCell(ghostDepths);
 
-  const cellType = node.reference ? "reference" : type === "same" ? "" : type;
-  const marker = cellType === "removed" || cellType === "hidden" ? "−" : cellType === "added" ? "+" : ["modified", "deprecated"].includes(cellType) ? "~" : "";
+  const hiddenReference = node.reference && node.change?.action === "hide-tree";
+  const cellType = hiddenReference ? "reference removed" : node.reference ? "reference" : type === "same" ? "" : type;
+  const marker = hiddenReference || cellType === "removed" || cellType === "hidden" ? "−" : cellType === "added" ? "+" : ["modified", "deprecated"].includes(cellType) ? "~" : "";
   const aliases = node.aliases?.length ? `<span class="aliases">(${escapeHtml(node.aliases.join(", "))})</span>` : "";
   // A shared external tree is not a leaf command. Keep this qualification
   // visible even when optional descriptions are switched off.
@@ -607,17 +643,21 @@ descriptionToggle.addEventListener("change", () => {
   diffElement.classList.toggle("hide-descriptions", !descriptionToggle.checked);
 });
 
-quarterControls.addEventListener("click", event => {
+function jumpToCommand(event) {
   const button = event.target.closest("[data-jump]");
   if (!button || !currentState) return;
   const path = button.dataset.jump;
   collapsedPaths.delete("ydbd");
-  collapsedPaths.delete(path);
+  const parts = path.split(" ");
+  for (let i = 1; i <= parts.length; i++) collapsedPaths.delete(parts.slice(0, i).join(" "));
+  if (button.hasAttribute("data-show-help")) expandedComments.add(`${activeMode}:after:${path}`);
   renderActiveMode();
   const cell = diffElement.querySelector(`[data-side="after"][data-path="${path}"]`);
   cell?.scrollIntoView({ block: "start" });
   cell?.querySelector("button")?.focus({ preventScroll: true });
-});
+}
+quarterControls.addEventListener("click", jumpToCommand);
+targetLegend.addEventListener("click", jumpToCommand);
 
 const offlineData = document.querySelector("#diff-data");
 const embeddedFiles = offlineData ? JSON.parse(offlineData.textContent) : null;
@@ -632,13 +672,14 @@ async function loadJSON(file) {
 }
 
 Promise.all(["current-state.json", "proposed-state.json", "target-state.json",
-  "command-notes.json", "client-current.json", "client-plan.json"].map(loadJSON)
-).then(([current, nearTermProposal, targetProposal, notes, snapshot, plan]) => {
+  "command-notes.json", "client-current.json", "client-plan.json", "command-help.json"].map(loadJSON)
+).then(([current, nearTermProposal, targetProposal, notes, snapshot, plan, help]) => {
   proposals.set("near-term", nearTermProposal);
   proposals.set("target", targetProposal);
   clientComparison = prepareClient(snapshot, plan);
   currentState = current;
   commandNotes = notes.notes;
+  commandHelp = help;
   renderActiveMode();
 }).catch(error => {
   diffElement.innerHTML = `<p class="loading">Не удалось загрузить ${escapeHtml(error.message)}.</p>`;

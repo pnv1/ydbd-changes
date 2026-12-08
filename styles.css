@@ -262,6 +262,7 @@ button { font: inherit; }
   background-color: var(--surface-alt);
   background-image: var(--reference-hatch);
 }
+.diff-row.client-reference-row > .reference.removed { background-color: var(--red-bg); }
 .client-reference-row > .diff-cell:first-child .marker { background: transparent; }
 .reference[data-path="client"] .command-badge { border: 1px dashed var(--reference-ink); }
 .reference .command-name { color: var(--reference-ink); font-weight: 450; }
@@ -529,6 +530,11 @@ button { font: inherit; }
 .inline-comment-links a { color: var(--focus); overflow-wrap: anywhere; text-underline-offset: 2px; }
 .inline-comment-links a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .inline-comment-replacement { margin-top: 7px; color: var(--muted); font-size: 12px; }
+.command-help { margin-top: 10px; border-top: 1px solid var(--line); }
+.command-help h4 { margin: 9px 0 3px; font-size: 12px; }
+.command-help pre { margin: 3px 0; padding: 5px 8px; border-radius: 4px; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; }
+.command-help ul { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.help-back { display: inline-block; margin-top: 9px; color: var(--focus); }
 
 @keyframes reveal-comment {
   from { opacity: 0; transform: translateY(-3px); }

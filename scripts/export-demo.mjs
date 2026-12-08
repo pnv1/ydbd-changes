@@ -5,7 +5,7 @@ const output = process.argv[2];
 if (!output) throw new Error("Usage: node scripts/export-demo.mjs OUTPUT.html");
 const read = file => readFile(new URL("../" + file, import.meta.url), "utf8");
 const files = ["current-state.json", "proposed-state.json", "target-state.json",
-  "command-notes.json", "client-current.json", "client-plan.json"];
+  "command-notes.json", "client-current.json", "client-plan.json", "command-help.json"];
 const data = Object.fromEntries(await Promise.all(files.map(async file => [file, JSON.parse(await read(file))])));
 const [template, css, app] = await Promise.all(["index.html", "styles.css", "app.js"].map(read));
 const html = template

@@ -18,23 +18,20 @@
       "reason": "Удаление объекта по пути; с -r — дерева поддерживаемых объектов. Существующая scheme rmdir для пустых каталогов и её режим -r сохраняются."
     },
     {
-      "path": "scheme describe",
-      "kind": "modify",
-      "detail": "готовность корня",
-      "reason": "Для скриптов развёртывания предлагается выводить признак готовности корня домена по данным public API. Это не поиск объекта по внутреннему ID.",
-      "label": "На согласовании"
-    },
-    {
       "path": "scheme permissions chown",
       "kind": "modify",
       "detail": "--recursive",
       "reason": "Новая опция --recursive сменит владельца не только у указанного объекта, но и у его потомков. Без неё команда по-прежнему меняет только один объект."
     },
     {
-      "path": "table options",
-      "kind": "add",
-      "reason": "Показать профили и политики, доступные при создании таблиц. Это каталог вариантов, а не настройки конкретной таблицы.",
-      "label": "На согласовании"
+      "path": "table attribute",
+      "kind": "hide-tree",
+      "reason": "Скрываем ветку из справки; add и drop продолжают работать для существующих скриптов."
+    },
+    {
+      "path": "admin database attribute",
+      "kind": "hide-tree",
+      "reason": "Скрываем ветку из справки; get, set и delete продолжают работать через CMS. Необязательная опция --database-path PATH указывает другую БД; без неё используется БД подключения."
     },
     {
       "path": "admin database list",
@@ -47,25 +44,54 @@
       "reason": "Показать доступные типы ресурсов и зоны размещения для создания базы."
     },
     {
-      "path": "admin database describe",
+      "path": "admin database status",
       "kind": "add",
-      "aliases": ["status"],
       "reason": "Показать состояние базы, запрошенные и выделенные ресурсы, а также проблемы с их выделением."
     },
     {
       "path": "admin database create",
       "kind": "add",
-      "reason": "Создать базу. Ресурсы и параметры задаются опциями или файлом, например: admin database create /Root/orders --storage ssd:1."
+      "reason": "Создать базу. Ресурсы и параметры задаются опциями или файлом, например: admin database create --database-path /Root/orders --storage-units ssd:1."
     },
     {
       "path": "admin database alter",
       "kind": "add",
-      "reason": "Изменить ресурсы или квоты базы одним вызовом. Заменяет старые подкоманды pools, units и quotas; для простых изменений достаточно опций."
+      "reason": "Изменить число групп хранения: --add-storage-units ssd:2 добавит две группы SSD, --remove-storage-units ssd:1 уберёт одну. Это изменения количества, а не новый итог. Несколько изменений ресурсов или квот можно передать одним запросом."
     },
     {
       "path": "admin database remove",
       "kind": "add",
       "reason": "Удалить базу вместе с её данными. Перед удалением предлагается запрашивать подтверждение."
+    },
+    {
+      "path": "admin database units add",
+      "kind": "add",
+      "reason": "Запросить для базы дополнительные вычислительные слоты указанного типа: --kind KIND --count N, при необходимости --zone ZONE."
+    },
+    {
+      "path": "admin database units remove",
+      "kind": "add",
+      "reason": "Уменьшить число запрошенных вычислительных слотов на N: --kind KIND --count N, при необходимости --zone ZONE."
+    },
+    {
+      "path": "admin database units register",
+      "kind": "add",
+      "reason": "Зарегистрировать уже выделенные узлы одним запросом, не запуская процессы. Один тип для всех: --kind c10m50 node1:19001 node1:19002. Разные типы: node1:19001:c10m50 node2:19001:c16m100. Порт обязателен для каждого адреса; формы не смешиваются."
+    },
+    {
+      "path": "admin database units deregister",
+      "kind": "add",
+      "reason": "Снять с учёта перечисленные адреса HOST:PORT одним запросом, не останавливая узлы."
+    },
+    {
+      "path": "admin database quotas get",
+      "kind": "add",
+      "reason": "Показать квоты базы. Для скрипта --name data-size-hard-quota или --name data-size-soft-quota выводит только число байт."
+    },
+    {
+      "path": "admin database quotas set",
+      "kind": "add",
+      "reason": "Изменить один или оба порога квоты на объём данных: --data-size-hard-quota BYTES, --data-size-soft-quota BYTES."
     },
     {
       "path": "admin node get",
@@ -75,7 +101,7 @@
     {
       "path": "admin node list",
       "kind": "add",
-      "reason": "Показать ноды кластера: ID, хосты, роли и состояние. Фильтр --host HOST оставит все ноды указанного хоста. Полная замена cms state обсуждается отдельно: в списке нет меток CMS и состояния дисков."
+      "reason": "Показать ноды кластера: ID, хосты, роли и состояние. Фильтр --host HOST оставит все ноды указанного хоста."
     },
     {
       "path": "admin node drain",
@@ -103,9 +129,19 @@
       "reason": "Изменить локальную схему одной таблетки по ID. Набор изменений передаётся через --changes."
     },
     {
-      "path": "admin cluster maintenance create",
+      "path": "admin cluster maintenance lock host",
       "kind": "add",
-      "reason": "Создать задачу и запросить разрешение на обслуживание хоста, ноды или физического диска. Создание задачи ещё не означает, что разрешение выдано."
+      "reason": "Запросить у CMS разрешение на обслуживание одного или нескольких хостов. Команда не перезапускает хост. PENDING означает, что работы начинать нельзя."
+    },
+    {
+      "path": "admin cluster maintenance lock node",
+      "kind": "add",
+      "reason": "Запросить разрешение на обслуживание конкретных нод по ID, не блокируя весь хост. Это не drain: таблетки команда не переселяет."
+    },
+    {
+      "path": "admin cluster maintenance lock pdisk",
+      "kind": "add",
+      "reason": "Запросить разрешение на обслуживание физических дисков: один хост и один или несколько путей к устройствам на нём. Вся команда создаёт одну задачу."
     },
     {
       "path": "admin cluster maintenance list",
@@ -120,12 +156,12 @@
     {
       "path": "admin cluster maintenance refresh",
       "kind": "add",
-      "reason": "Повторить попытку получить разрешения, которые в этой задаче ещё не выданы."
+      "reason": "Снова попытаться получить ожидающие разрешения. Результат возвращается в ответе; отдельный get не нужен. Сам get ничего не блокирует."
     },
     {
       "path": "admin cluster maintenance complete",
       "kind": "add",
-      "reason": "Отметить выбранное действие задачи как завершённое и освободить соответствующий ресурс."
+      "reason": "Освободить только выданные разрешения, выбранные через --action-id. Чтобы снять задачу целиком, используется drop."
     },
     {
       "path": "admin cluster maintenance drop",

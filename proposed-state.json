@@ -7,7 +7,8 @@
   "principle": "Новые клиентские команды добавляются в общий YDB CLI, а не в старые сетевые ветки ydbd. До отключения старого пути проверяем доступность полноценной замены; скрытие из справки само по себе не отключает команду.",
   "rootOrder": ["server", "client", "admin", "internal", "config"],
   "targetNodes": {
-    "internal schema execute": { "description": "Execute schema protobuf", "subtreeSummary": "предварительное имя" }
+    "admin node *": { "runnable": true, "subtreeSummary": "в том числе node . — нода, принявшая запрос" },
+    "internal scheme execute": { "description": "Execute schema protobuf", "subtreeSummary": "предварительное имя" }
   },
   "stages": [
     {
@@ -37,14 +38,13 @@
       "path": "admin blobstorage",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "В плане квартала скрываем только config propose storage-pools. На прежних местах остаются config init, config invoke, disk и genconfig static. Для этой ветки в ydb и ydbd client новых команд не добавляем. Локальные дисковые команды переедут в корневой blobstorage позднее."
+      "reason": "Скрываем только config propose storage-pools. На прежних местах остаются config init, config invoke, disk и genconfig static. Для этой ветки в ydb и ydbd client новых команд не добавляем."
     },
     {
       "path": "admin blobstorage disk",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "replacement": "Позже: ydbd blobstorage disk",
-      "reason": "В этом квартале локальные дисковые команды остаются на прежнем месте. Перенос в корень откладываем до момента, когда в старой ветке BlobStorage будут видны только они."
+      "reason": "Локальные дисковые команды остаются в ydbd admin blobstorage disk."
     },
     {
       "path": "config validate",
@@ -56,8 +56,8 @@
       "path": "cms",
       "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "Для новых заявок: ydb admin cluster maintenance",
-      "reason": "Скрываем ветку после появления базовых команд обслуживания в обоих клиентах. Старые заявки завершают через старый интерфейс. Не все режимы имеют замену: например, ручное одобрение и перенос всех VDisk с хоста до выдачи разрешения в текущий план не входят."
+      "replacement": "Для новых заявок: ydb admin cluster maintenance lock host / node / pdisk",
+      "reason": "Скрываем ветку после появления базовых команд обслуживания в обоих клиентах. Новые задачи создаём через lock. Старые заявки завершаем через прежний интерфейс; он остаётся рабочим."
     },
     {
       "path": "admin blobstorage config propose",
@@ -75,26 +75,33 @@
       "path": "admin blobstorage config invoke",
       "action": "note",
       "decision": "open",
-      "reason": "Пока предлагается оставить invoke в справке без изменений и не добавлять отдельную команду ydb admin bs vdisk evict. К замене invoke вернёмся после завершения работы над public API контроллера BlobStorage (BSController)."
+      "reason": "Оставляем invoke в справке: существующие вызовы BSController, в том числе из скриптов, по-прежнему работают через ydbd."
     },
     {
       "path": "admin blobstorage genconfig",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "Пока сохраняем вместе с static: потребитель ещё использует генератор. Убирать его можно после переноса генерации внутрь процесса, в distconf, а не после появления новой CLI-команды."
+      "reason": "Генератор static остаётся на прежнем месте: им пользуется kikimr_slice."
     },
     {
       "path": "admin console",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "Пока оставляем поддерево видимым. Отказ от него согласуем с потребителями при переходе на config v2."
+      "reason": "Оставляем всё поддерево в справке без изменений. Команды config/configs нужны на кластерах с V1."
     },
     {
       "path": "admin database",
       "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "ydb admin database list, options, describe, create, alter, remove",
-      "reason": "Скрываем ветку после того, как шесть команд в общем клиенте покроют все 11 старых операций. Изменения пулов, квот и вычислительных ресурсов объединяем в alter."
+      "replacement": "ydb admin database: list, options, status, create, alter, remove, units и quotas",
+      "reason": "Скрываем старые команды, когда для них появятся замены в общем клиенте. Число групп хранения меняет alter; для вычислительных узлов и квот есть команды units и quotas."
+    },
+    {
+      "path": "admin database * pools add",
+      "action": "hide",
+      "decision": "accepted",
+      "replacement": "ydb admin database alter --database-path PATH --add-storage-units KIND:COUNT",
+      "reason": "Старая команда добавляет группы хранения выбранного типа, а не заданное число пулов. В новом клиенте отдельной ветки pools нет."
     },
     {
       "path": "admin debug",
@@ -106,7 +113,14 @@
       "path": "admin node",
       "action": "deprecate-tree",
       "decision": "accepted",
-      "reason": "Ветка нужна для admin node . (ID ноды, ответившей на запрос) и активного fill. Получить список нод и запустить drain можно будет через общий клиент."
+      "reason": "Старый admin node . пока остаётся: он показывает ноду, ответившую на запрос. В новом клиенте get ищет по известному ID, list --host показывает все ноды хоста. Аналог точки пока не предлагаем."
+    },
+    {
+      "path": "admin node * fill",
+      "action": "hide",
+      "decision": "accepted",
+      "replacement": "Нет",
+      "reason": "Скрываем, сохраняя старый вызов рабочим. Активное переселение таблеток на ноду в новом клиенте не предлагаем: это не снятие cordon."
     },
     {
       "path": "admin node * drain",
@@ -117,9 +131,9 @@
     },
     {
       "path": "admin tablet",
-      "action": "deprecate-tree",
+      "action": "hide-tree",
       "decision": "accepted",
-      "reason": "После переноса операций над таблетками и drain в общий клиент здесь остаётся fill: его аргумент — ID ноды, а не таблетки."
+      "reason": "Скрываем ветку после переноса операций над одной таблеткой и drain. Активный fill остаётся вызываемым по старому пути, но в новый клиент не переносится."
     },
     {
       "path": "admin tablet #",
@@ -157,9 +171,10 @@
     },
     {
       "path": "admin tablet fill",
-      "action": "deprecate",
+      "action": "hide",
       "decision": "accepted",
-      "reason": "Сохраняем обе старые формы fill: активное переселение таблеток на ноду не эквивалентно снятию запрета на новое размещение. В public API такой операции пока нет."
+      "replacement": "Нет",
+      "reason": "Скрываем обе формы fill без новой команды в клиенте; старые вызовы пока выполняются."
     },
     {
       "path": "db",
@@ -171,7 +186,7 @@
       "path": "db schema",
       "action": "hide-tree",
       "decision": "accepted",
-      "reason": "Скрываем вместе с ls, describe, attribute и их алиасами. Сценарии, для которых общего API нет, остаются доступны по старым путям."
+      "reason": "Скрываем ветку из справки; все старые вызовы продолжают работать."
     },
     {
       "path": "db minikql",
@@ -198,8 +213,8 @@
       "path": "db schema describe",
       "action": "hide",
       "decision": "accepted",
-      "replacement": "ydb scheme describe",
-      "reason": "По имени используем общий клиент. Поиск по паре внутренних ID и полный внутренний protobuf он не заменяет. Старый вызов пока остаётся рабочим."
+      "replacement": "ydb scheme describe PATH — для обращения по пути",
+      "reason": "Для обычного описания по пути есть общий клиент. Старый вызов сохраняется для скриптов, которым нужен его прежний результат."
     },
     {
       "path": "db schema drop",
@@ -219,8 +234,8 @@
       "path": "db schema ls",
       "action": "hide",
       "decision": "accepted",
-      "replacement": "ydb scheme ls",
-      "reason": "Общий клиент показывает список объектов по имени, но не внутренние ID. Старый листинг пока остаётся доступен."
+      "replacement": "ydb scheme ls PATH — список объектов по пути",
+      "reason": "Для обычного списка по пути есть общий клиент. Старый вызов и его формат вывода пока сохраняются."
     },
     {
       "path": "db schema mkdir",
@@ -233,7 +248,7 @@
       "path": "db schema table",
       "action": "hide-tree",
       "decision": "accepted",
-      "reason": "В общем клиенте простое копирование и вывод допустимых параметров создания таблиц относятся к разным веткам."
+      "reason": "Для копирования предлагаем scheme cp; отдельную команду для просмотра политик создания таблиц не добавляем."
     },
     {
       "path": "db schema table copy",
@@ -246,28 +261,27 @@
       "path": "db schema table options",
       "action": "hide",
       "decision": "accepted",
-      "replacement": "ydb table options",
-      "reason": "Показывает профили и политики создания таблиц, а не настройки конкретной таблицы."
+      "replacement": "Нет",
+      "reason": "Скрываем без новой команды в ydb: в проверенных скриптах вызовов не нашли. Если появится сценарий, в public API уже есть TableService.DescribeTableOptions."
     },
     {
       "path": "db schema execute",
       "action": "hide",
       "decision": "accepted",
-      "replacement": "ydbd internal schema execute (предварительное имя)",
+      "replacement": "ydbd internal scheme execute (предварительное имя)",
       "reason": "Переносим обработчик внутреннего protobuf SchemeShard в служебную ветку ydbd, не в публичный клиент. Старый путь остаётся рабочим."
     },
     {
-      "path": "internal schema execute",
+"path": "internal scheme execute",
       "action": "add",
       "decision": "accepted",
-      "reason": "Предлагаемый новый путь для ydbd db schema execute. Команда по-прежнему принимает внутренний protobuf SchemeShard."
+      "reason": "Дежурному иногда нужно выполнить служебную операцию SchemeShard. Удалять эту возможность не предлагаем, как и объявлять внутренний protobuf публичным контрактом. Переносим существующий обработчик из db schema в явно служебный путь серверного бинарника. Это предложение для одной команды, а не место по умолчанию для остальных."
     },
     {
       "path": "db schema user-attribute",
       "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "Для таблиц и БД — команды соответствующего типа",
-      "reason": "Произвольные каталоги и другие типы этими командами не покрыты. Скрытие старого пути не отключает чтение и запись их атрибутов."
+      "reason": "Скрываем из справки. Для работы с атрибутами произвольного пути прежние вызовы get, set и del остаются доступными."
     },
     {
       "path": "discovery",

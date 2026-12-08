@@ -2,16 +2,23 @@
   "version": 1,
   "id": "target",
   "title": "Целевая структура команд ydbd",
-  "columnLabel": "Целевое состояние",
-  "summary": "В корне остаются server, встроенный client, служебная ветка internal и локальные config и blobstorage. Здесь весь общий YDB CLI показан одной строкой; его изменения видны в плане квартала.",
+  "columnLabel": "Конечная цель",
+  "summary": "В корне — server, client, internal, config и blobstorage. Внутри client показаны дополнения к плану 2026Q4: ID и атрибуты схемы, два расширения maintenance, а также отдельные предложения для admin cluster. Команды квартала сохраняются; здесь их не повторяем.",
   "principle": "Команды public API реализуются один раз в YDB CLI и доступны как ydb … и ydbd client …. Служебный db schema execute не переносится в public API.",
   "rootOrder": ["server", "client", "internal", "config", "blobstorage"],
   "targetNodes": {
     "client": {
       "description": "YDB CLI (shared implementation)",
-      "subtreeSummary": "полное дерево YDB CLI, включая admin"
+      "subtreeSummary": "полное дерево YDB CLI, включая admin; ниже — дополнения к плану квартала"
     },
-    "internal schema execute": { "description": "Execute schema protobuf", "subtreeSummary": "предварительное имя" },
+    "client scheme ls": { "subtreeSummary": "--show-id" },
+    "client scheme describe": { "subtreeSummary": "--show-id, --id, user attributes" },
+    "client scheme user-attributes": { "subtreeSummary": "рабочее название" },
+    "client admin cluster maintenance lock host": { "subtreeSummary": "+ --evict-vdisks · нужен public API" },
+    "client admin cluster maintenance approve": { "subtreeSummary": "нужен public API" },
+    "client admin cluster state": { "subtreeSummary": "обсуждается состав сводки" },
+    "client admin cluster reassign-tablets": { "subtreeSummary": "отдельное предложение для стабильного CLI" },
+    "internal scheme execute": { "description": "Execute schema protobuf", "subtreeSummary": "предварительное имя" },
     "blobstorage": {
       "aliases": ["bs"],
       "description": "Local BlobStorage tools"
@@ -23,7 +30,7 @@
   },
   "changes": [
     {
-      "path": "internal schema execute",
+      "path": "internal scheme execute",
       "action": "add",
       "decision": "accepted",
       "reason": "Служебную команду db schema execute переносим сюда, а не в общий клиент: она работает с внутренним форматом SchemeShard."
@@ -32,7 +39,73 @@
       "path": "client",
       "action": "add",
       "decision": "accepted",
-      "reason": "Одна реализация клиентских команд доступна как ydb … и ydbd client …; например, ydbd client discovery whoami. ydbd client admin сохраняется, а старый корневой ydbd admin уходит. Опции подключения задаются после client. Профили общие с ydb; legacy-профили остаются только у старых команд и не получают приоритета в client. Самообновление и проверка обновлений встроенного клиента отключены. Версия встроенного CLI привязана к сборке сервера, standalone ydb обновляется независимо. Здесь общее поддерево показано укрупнённо, без ручного копирования всех команд."
+      "reason": "Одна реализация клиентских команд доступна как ydb … и ydbd client …; например, ydbd client discovery whoami. ydbd client admin сохраняется, а старый корневой ydbd admin уходит. Опции подключения задаются после client. Профили общие с ydb; legacy-профили остаются только у старых команд и не получают приоритета в client. Самообновление и проверка обновлений встроенного клиента отключены. Версия встроенного CLI привязана к сборке сервера, standalone ydb обновляется независимо."
+    },
+    {
+      "path": "client admin cluster maintenance lock host",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Базовый lock host уже входит в план 2026Q4. Здесь добавляется только режим --evict-vdisks: CMS инициирует перенос VDisk, а разрешение выдаёт после его завершения и остальных проверок. Предлагается расширить LockAction, не вводить отдельный RPC."
+    },
+    {
+      "path": "client admin cluster maintenance approve",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Предлагается ручное одобрение отложенной заявки через новый метод MaintenanceService. Refresh только повторяет обычные проверки. Кто вправе одобрить заявку и в каких случаях — ещё обсуждается."
+    },
+    {
+      "path": "client admin cluster state",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Кандидат для обзора кластера. Списка нод недостаточно для полной замены cms state: нужно определить, какие данные о дисках и автоматические метки нужны и откуда их брать."
+    },
+    {
+      "path": "client admin cluster reassign-tablets",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Предлагаемое место в стабильном CLI, не замена команды ydbd и не новая ручка. Выбранный Hive переназначает группы хранения каналов, попавших под фильтр; таблетки между нодами не перемещаются."
+    },
+    {
+      "path": "client scheme ls",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Сейчас ls уже перечисляет объекты по пути. После расширения SchemeService.ListDirectory опция --show-id добавит рядом с именем ID вида [72057594046678944:43]. Без флага вывод не меняется."
+    },
+    {
+      "path": "client scheme describe",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "После расширения SchemeService.DescribePath опция --show-id выведет ID объекта по пути, а --id 72057594046678944:43 или --id '[72057594046678944:43]' покажет путь и описание объекта по ID. В описании также появятся пользовательские атрибуты. Как показывать ещё создающийся объект и нужно ли ждать его готовности, решает команда SchemeShard; отдельные опции не зафиксированы."
+    },
+    {
+      "path": "client scheme user-attributes",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "После доработки SchemeService единая ветка работает с атрибутами любого пути. Когда API доступен на всех поддерживаемых кластерах, переводим скрипты с table attribute и admin database attribute. Для последней отдельно проверяем поведение: она меняет настройки БД через CMS. Служебные ключи с префиксом __ предлагается показывать отдельно; право менять и удалять их должен проверять сервер."
+    },
+    {
+      "path": "client scheme user-attributes list",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "list PATH выводит все пользовательские атрибуты пути. Это замена старому ydbd db schema attribute get PATH."
+    },
+    {
+      "path": "client scheme user-attributes get",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "get PATH KEY выводит значение одного ключа."
+    },
+    {
+      "path": "client scheme user-attributes set",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "set PATH KEY=VALUE записывает значение. Пустая строка не означает удаление ключа."
+    },
+    {
+      "path": "client scheme user-attributes delete",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "delete PATH KEY удаляет ключ по имени."
     },
     {
       "path": "admin",
@@ -60,8 +133,8 @@
       "path": "admin blobstorage config init",
       "action": "remove",
       "decision": "accepted",
-      "replacement": "Public API и общий YDB CLI; точный путь ещё не согласован",
-      "reason": "init применяет конфигурацию к BSController по сети, поэтому не остаётся среди локальных корневых инструментов. До переноса нужно покрыть сценарии kubernetes operator и kikimr_slice в public API и общем YDB CLI. Даже --dry-run отправляет запрос с rollback, а не выполняет только локальную проверку."
+      "replacement": "На V2: ydb admin cluster bootstrap для запуска, ydb admin cluster config replace для расширения",
+      "reason": "Отдельный init на V2 не нужен для этих двух сценариев. Старый путь нужен, пока поддерживается V1 или не переведены другие сценарии и автоматизация."
     },
     {
       "path": "admin blobstorage config invoke",
@@ -81,7 +154,7 @@
       "action": "remove-tree",
       "decision": "accepted",
       "replacement": "Переход на config v2",
-      "reason": "Убираем поддерево после перехода потребителей на config v2 и подтверждения, что старые команды больше не нужны."
+      "reason": "config/configs теряют назначение после перехода последних кластеров на V2. Для execute отдельного решения нет; проверки по имени и показ изменений конфига — кандидаты, не утверждённые команды."
     },
     {
       "path": "config validate",
@@ -121,15 +194,36 @@
       "path": "db schema execute",
       "action": "remove",
       "decision": "accepted",
-      "replacement": "ydbd internal schema execute (предварительное имя)",
+      "replacement": "ydbd internal scheme execute (предварительное имя)",
       "reason": "Служебная операция остаётся в серверном бинарнике. Предоставлять произвольные внутренние операции SchemeShard через public API не планируется."
     },
     {
       "path": "db schema user-attribute",
       "action": "remove-tree",
       "decision": "accepted",
-      "replacement": "Public API и YDB CLI, если необходимость подтвердится",
-      "reason": "Старый путь отсутствует в целевом публичном дереве. Если атрибуты произвольных объектов нужны, сначала добавляем недостающее в public API и общий YDB CLI (ydb / ydbd client); иначе удаляем без замены."
+      "replacement": "ydb scheme user-attributes list / set / delete",
+      "reason": "После раскатки общего API на все поддерживаемые кластеры переводим скрипты. До этого старые пути остаются рабочими."
+    },
+    {
+      "path": "db schema describe",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb scheme describe PATH или ydb scheme describe --id ID",
+      "reason": "Нужны получение ID по пути и обратный поиск в SchemeService. Перенос всего внутреннего protobuf не предлагается."
+    },
+    {
+      "path": "db schema ls",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb scheme ls PATH --show-id",
+      "reason": "Показ ID в общем клиенте станет возможен после расширения SchemeService.ListDirectory."
+    },
+    {
+      "path": "db schema table options",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "Нет",
+      "reason": "Без известного сценария новый путь в общем CLI не добавляем."
     },
     {
       "path": "discovery",

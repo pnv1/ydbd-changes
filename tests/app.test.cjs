@@ -104,13 +104,13 @@ function commandPaths(nodes, parent = '') {
 }
 
 const recoveredNotes = [
-  ['admin blobstorage genconfig static', /kikimr_slice/i, /distconf/i],
+  ['admin blobstorage genconfig static', /kikimr_slice/i],
   ['admin console', /NBS/, /Усенко/],
   ['admin tablet # execute', /DML/, /дежурств/],
   ['admin tablet # scheme-tx', /DDL/],
   ['config validate', /эксплуатац/],
   ['db schema execute', /nilnaz/, /инцидент/],
-  ['db schema init', /KIKIMR-12073/]
+  ['db schema init', /legacy|устаревш/i]
 ];
 
 test('every shared note refers to an original command', async () => {
@@ -139,13 +139,14 @@ test('all seven recovered facts and their links are available in both horizons',
       const node = left.find(candidate => candidate.path === command);
       const comment = ui.app.commentFor(node, 'before');
       assert.ok(comment, `${mode}: ${command}`);
-      assert.equal(comment.context, ui.app.notes[command].text);
+      const note = ui.app.notes[command];
+      assert.equal(comment.context, mode === 'target' ? note.targetText ?? note.text : note.text);
       for (const fact of facts) assert.match(comment.context, fact, `${mode}: ${command}`);
       assert.equal(ui.app.commentFor(node, 'after'), null);
     }
     const execute = ui.app.notes['admin tablet # execute'];
     assert.ok(execute.links.some(link => link.url.includes('change-scheme-limits#actions')));
-    assert.ok(ui.app.notes['db schema init'].links.some(link => link.url.includes('KIKIMR-12073')));
+    assert.ok(!Object.values(ui.app.notes).flatMap(note => note.links || []).some(link => link.url.includes('st.yandex-team.ru')));
   }
 });
 
@@ -158,7 +159,7 @@ test('every shared note remains accessible on its relevant side in both horizons
       const before = left.find(node => node.path === command);
       const after = right.find(node => node.sourcePath === command);
       const comment = ui.app.commentFor(before, 'before') || ui.app.commentFor(after, 'after');
-      assert.equal(comment?.context, note.text, `${mode}: ${command}`);
+      assert.equal(comment?.context, mode === 'target' ? note.targetText ?? note.text : note.text, `${mode}: ${command}`);
     }
   }
 });
@@ -169,7 +170,7 @@ test('special decisions retain distconf and no-replacement exceptions', async ()
     ui.mode(mode);
     const { left } = ui.app.trees();
     const comment = command => ui.app.commentFor(left.find(node => node.path === command), 'before');
-    assert.match(comment('admin blobstorage genconfig static').reason, /distconf/);
+    if (mode === 'target') assert.match(comment('admin blobstorage genconfig static').reason, /distconf/);
     for (const command of ['db minikql', 'db schema init']) {
       assert.equal(comment(command).replacement, 'Нет');
       assert.match(comment(command).reason, /без замены/);
@@ -181,8 +182,8 @@ test('special decisions retain distconf and no-replacement exceptions', async ()
 test('target help has five root branches and shows the proposed internal command', async () => {
   const ui = await loadApp();
   ui.mode('target');
-  assert.deepEqual(Array.from(ui.app.trees().right, node => node.path), [
-    'ydbd', 'server', 'client', 'internal', 'internal schema', 'internal schema execute',
+  assert.deepEqual(Array.from(ui.app.trees().right, node => node.path).filter(path => !path.startsWith('client ')), [
+    'ydbd', 'server', 'client', 'internal', 'internal scheme', 'internal scheme execute',
     'config', 'config validate', 'blobstorage',
     'blobstorage disk', 'blobstorage disk info', 'blobstorage disk format',
     'blobstorage disk obliterate'
@@ -190,15 +191,15 @@ test('target help has five root branches and shows the proposed internal command
   const { left, right, lines } = ui.app.trees();
   assert.equal(right[0].childCount, 5);
   assert.ok(!right.some(node => node.path === 'admin'));
-  assert.ok(!right.some(node => node.path.startsWith('client ')), 'no second manually maintained CLI tree');
+  assert.ok(right.some(node => node.path === 'client admin cluster maintenance approve'));
+  assert.ok(right.some(node => node.path === 'client scheme user-attributes list'));
   assert.ok(!left.some(node => node.path === 'client'));
   const clientLine = lines.find(line => line.right?.path === 'client');
   assert.equal(clientLine.type, 'added');
   assert.equal(clientLine.left, null);
   assert.equal(clientLine.right.change.action, 'add');
-  assert.equal(clientLine.right.collapsible, false, 'no fake child or empty collapse control');
+  assert.equal(clientLine.right.collapsible, true);
   assert.match(clientLine.right.subtreeSummary, /полное дерево YDB CLI, включая admin/);
-  assert.doesNotMatch(ui.diff.innerHTML, /data-collapse="client"/);
   assert.doesNotMatch(ui.diff.innerHTML, /class="child-count">0<\/span>/);
 });
 
@@ -207,7 +208,7 @@ test('both proposals show the tentative replacement, not a change to the origina
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
     const { left, right } = ui.app.trees();
-    const replacement = 'internal schema execute';
+    const replacement = 'internal scheme execute';
     const old = left.find(node => node.path === 'db schema execute');
     assert.ok(ui.app.commentFor(old, 'before').replacement.includes('ydbd ' + replacement));
     assert.ok(!left.some(node => node.path === replacement));
@@ -244,7 +245,7 @@ test('client subtree summary remains visible independently of optional descripti
     toggle.dispatch('change');
     ui.mode('target');
     assert.equal(ui.diff.classList.contains('hide-descriptions'), !descriptions);
-    assert.match(ui.diff.innerHTML, /class="[^"]*\bsubtree-summary\b[^"]*">[^<]*полное дерево YDB CLI, включая admin<\/span>/);
+    assert.match(ui.diff.innerHTML, /class="[^"]*\bsubtree-summary\b[^"]*">[^<]*полное дерево YDB CLI, включая admin; ниже — дополнения к плану квартала<\/span>/);
     assert.doesNotMatch(ui.diff.innerHTML, /class="command-description">полное дерево YDB CLI/);
   }
 });
@@ -286,7 +287,7 @@ test('mode round trips do not duplicate the added client or mutate the current s
   assert.equal(collapsed.right[0].childCount, 5);
   assert.match(ui.diff.innerHTML, /class="child-count">5<\/span>/);
   ui.click('collapse', 'ydbd');
-  assert.equal(ui.app.trees().right.length, 13);
+  assert.equal(ui.app.trees().right.filter(node => !node.path.startsWith('client ')).length, 13);
 });
 
 test('Q4 uses red for paths leaving help and neutral for retained legacy paths', async () => {
@@ -295,14 +296,14 @@ test('Q4 uses red for paths leaving help and neutral for retained legacy paths',
   assert.ok(!right.some(node => node.path === 'blobstorage'));
   for (const command of ['server', 'admin blobstorage disk', 'admin blobstorage config init',
     'admin blobstorage config invoke', 'admin blobstorage genconfig static', 'admin console',
-    'admin tablet fill', 'config', 'config validate']) {
+    'admin node *', 'config', 'config validate']) {
     const row = lines.find(line => line.left?.path === command);
     assert.equal(row?.right?.path, command);
     assert.equal(row.type, 'same', command);
   }
   for (const command of ['cms', 'db', 'db minikql', 'db schema describe', 'db schema execute',
     'admin blobstorage config propose storage-pools', 'admin debug', 'admin database',
-    'admin tablet # execute', 'admin tablet drain', 'whoami', 'discovery list']) {
+    'admin tablet # execute', 'admin tablet drain', 'admin tablet fill', 'admin node * fill', 'whoami', 'discovery list']) {
     const row = lines.find(line => line.left?.path === command);
     assert.equal(row?.right, null, command);
     assert.equal(row.type, 'removed', command);
@@ -310,7 +311,7 @@ test('Q4 uses red for paths leaving help and neutral for retained legacy paths',
   const invoke = lines.find(line => line.left?.path === 'admin blobstorage config invoke');
   const comment = ui.app.commentFor(invoke.left, 'before');
   assert.equal(comment.action, 'note', 'no Q4 deprecation of invoke');
-  assert.match(comment.reason, /public API.*BSController/);
+  assert.doesNotMatch(comment.reason, /public API.*BSController/);
 });
 
 test('Q4 pairs the reference only with common client commands, never with new leaves', async () => {
@@ -332,6 +333,14 @@ test('Q4 pairs the reference only with common client commands, never with new le
   for (const change of changes) {
     const path = 'client ' + change.path;
     const row = lines.find(line => line.right?.path === path);
+    if (change.kind === 'hide-tree') {
+      assert.equal(row, undefined, path);
+      const old = lines.find(line => line.left?.path === path);
+      assert.ok(old.left.reference && !old.right, path);
+      assert.equal(ui.app.commentFor(old.left, 'before').reason, change.reason, path);
+      assert.match(ui.diff.innerHTML, new RegExp('class="diff-cell reference removed" data-side="before" data-path="' + path + '"'));
+      continue;
+    }
     assert.ok(row, path + ' must be visible on first render');
     assert.equal(row.type, change.kind === 'add' ? 'added' : 'modified', path);
     if (change.kind === 'add') assert.equal(row.left, null, path);
@@ -344,13 +353,129 @@ test('Q4 pairs the reference only with common client commands, never with new le
     if (change.label) assert.equal(row.right.badge, change.label);
   }
   for (const path of ['client scheme cp', 'client admin node drain', 'client admin tablet execute',
-    'client admin database alter', 'client admin cluster maintenance create']) {
+    'client admin database alter', ...['host', 'node', 'pdisk'].map(scope => 'client admin cluster maintenance lock ' + scope)]) {
     assert.ok(lines.some(line => line.right?.path === path && line.type === 'added'), path);
   }
-  for (const path of ['client admin node fill', 'client scheme attribute', 'client admin cluster maintenance approve',
-    'client admin cluster reassign-tablets', 'client admin bs', 'client admin bs vdisk evict']) {
+  for (const path of ['client admin node fill', 'client scheme user-attributes', 'client table options', 'client admin cluster maintenance approve',
+    'client admin cluster maintenance create', 'client admin cluster reassign-tablets', 'client admin bs', 'client admin bs vdisk evict']) {
     assert.ok(!lines.some(line => line.right?.path === path), path);
   }
+});
+
+test('scheme ID and general user attributes require the future API, not a Q4 command', async () => {
+  const ui = await loadApp();
+  const q4 = ui.app.trees();
+  for (const leaf of ['ls', 'describe']) {
+    const row = q4.lines.find(line => line.right?.path === 'client scheme ' + leaf);
+    assert.equal(row?.type, 'same');
+  }
+  assert.ok(!q4.right.some(node => node.path.startsWith('client scheme user-attributes')));
+  const options = q4.left.find(node => node.path === 'db schema table options');
+  assert.equal(ui.app.commentFor(options, 'before').replacement, 'Нет');
+  ui.mode('target');
+  const { right } = ui.app.trees();
+  const byPath = path => right.find(node => node.path === 'client scheme ' + path);
+  assert.match(byPath('ls').subtreeSummary, /--show-id/);
+  assert.match(byPath('describe').change.reason, /--id 72057594046678944:43 или --id '\[72057594046678944:43\]'/);
+  const attrs = byPath('user-attributes');
+  assert.deepEqual(Array.from(attrs.children, child => child.name), ['list', 'get', 'set', 'delete']);
+  assert.match(ui.app.commentFor(attrs, 'after').reason, /SchemeService/);
+  assert.ok(!right.some(node => node.path === 'client table options'));
+});
+
+test('every proposed command leaf has reachable, escaped help with usage and examples', async () => {
+  const ui = await loadApp();
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, 'command-help.json'), 'utf8'));
+  const reached = new Set();
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    for (const n of ui.app.trees().right.filter(n => !n.children.length && ['add', 'modify'].includes(n.change?.action))) {
+      const help = ui.app.commentFor(n, 'after')?.help;
+      assert.ok(help?.usage && help.examples.length, mode + ': ' + n.path);
+      reached.add(n.path);
+    }
+  }
+  assert.deepEqual([...reached].sort(), Object.keys(catalog).sort());
+  const key = 'client scheme cp';
+  catalog[key].before = ['<img onerror=alert(1)>'];
+  const unsafe = await loadApp({ dataOverrides: { 'command-help.json': catalog } });
+  unsafe.click('comment', 'near-term:after:' + key);
+  assert.match(unsafe.diff.innerHTML, /&lt;img onerror=alert\(1\)&gt;/);
+  assert.doesNotMatch(unsafe.diff.innerHTML, /<img/);
+});
+
+test('Q4 lock help never advertises target-only switches or generic YAML creation', async () => {
+  const ui = await loadApp();
+  const lock = 'client admin cluster maintenance lock host';
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    ui.click('comment', mode + ':after:' + lock);
+    const card = ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0];
+    for (const flag of ['--duration', '--task-id', '--independent', '--wait', '--wait-timeout']) assert.ok(card.includes(flag));
+    assert.ok(card.includes('--evict-vdisks') === (mode === 'target'));
+    assert.ok(card.includes('ydbd cms request restart host'));
+    assert.ok(ui.app.trees().right.some(n => n.path === 'client admin cluster maintenance approve') === (mode === 'target'));
+    assert.ok(!ui.app.trees().right.some(n => n.path === 'client admin cluster maintenance create'));
+  }
+});
+
+test('all legacy cms leaves explain their own migration', () => {
+  const read = name => JSON.parse(fs.readFileSync(path.join(root, name), 'utf8'));
+  const notes = read('command-notes.json').notes;
+  const cms = read('current-state.json').commands.find(n => n.name === 'cms');
+  function visit(n, parent) {
+    const key = [parent, n.name].filter(Boolean).join(' ');
+    if (!n.children?.length) assert.ok(notes[key]?.text, key);
+    else n.children.forEach(c => visit(c, key));
+  }
+  visit(cms, '');
+});
+
+test('target-only features never leak into any Q4 card, including the legacy side', async () => {
+  const ui = await loadApp();
+  const future = /--evict-vdisks|maintenance approve|--show-id|scheme user-attributes|admin cluster state|distconf|после (?:доработки|расширения) (?:public |публичного )?API/i;
+  for (const [mode, expectFuture] of [['near-term', false], ['target', true], ['near-term', false]]) {
+    ui.mode(mode);
+    const {before, after} = ui.app.trees();
+    const cards = new Map();
+    function inspect(nodes, side) {
+      for (const n of nodes) {
+        const key = mode + ':' + side + ':' + n.path;
+        ui.app.expanded.add(key);
+        const card = ui.app.renderInlineCommentCell(n, side);
+        cards.set(side + ':' + n.path, card);
+        if (!expectFuture) assert.doesNotMatch(card, future, key);
+        inspect(n.children || [], side);
+      }
+    }
+    inspect(before, 'before');
+    inspect(after, 'after');
+    if (expectFuture) {
+      assert.match(cards.get('after:client admin cluster maintenance lock host'), /--evict-vdisks/);
+      assert.match(cards.get('after:client admin cluster maintenance approve'), /ручн/i);
+      assert.match(cards.get('after:client scheme describe'), /--show-id/);
+      assert.match(cards.get('before:cms request approve'), /maintenance approve/);
+    } else {
+      assert.match(cards.get('before:cms request approve'), /остаётся рабочим/);
+      assert.ok(!ui.app.commentFor(before.find(n=>n.path==='cms').children.find(n=>n.name==='request').children.find(n=>n.name==='approve'), 'before').replacement);
+    }
+  }
+});
+
+test('database storage goes through alter; the old pools add stays on the left', async () => {
+  const ui = await loadApp();
+  const { left, right } = ui.app.trees();
+  const old = left.find(node => node.path === 'admin database * pools add');
+  assert.ok(old);
+  assert.match(ui.app.commentFor(old, 'before').replacement, /alter --database-path PATH --add-storage-units KIND:COUNT/);
+  const prefix = 'client admin database ';
+  assert.ok(!right.some(node => node.path === prefix + 'pools'));
+  const alter = right.find(node => node.path === prefix + 'alter');
+  const reason = ui.app.commentFor(alter, 'after').reason;
+  assert.match(reason, /--add-storage-units/);
+  assert.match(reason, /--remove-storage-units/);
+  for (const suffix of ['status', 'quotas get', 'quotas set', 'units add', 'units remove', 'units register', 'units deregister'])
+    assert.ok(right.some(node => node.path === prefix + suffix), suffix);
 });
 
 test('reference block covers the left client, its gaps and comments, but not native commands', async () => {
@@ -372,7 +497,7 @@ test('Q4 expands only affected client branches initially and preserves manual fo
   for (const side of [left, right]) {
     for (const path of ['client', 'client scheme', 'client admin database', 'client discovery'])
       assert.equal(side.find(node => node.path === path)?.collapsed, false, path);
-    for (const path of ['client config', 'client tools', 'client admin database attribute', 'client admin node config'])
+    for (const path of ['client config', 'client tools', 'client admin node config'])
       assert.equal(side.find(node => node.path === path)?.collapsed, true, path);
   }
   ui.click('collapse', 'client tools');
