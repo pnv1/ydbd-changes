@@ -3,17 +3,21 @@
   "id": "near-term",
   "title": "План 2026Q4",
   "columnLabel": "План 2026Q4",
-  "summary": "Встраиваем YDB CLI как ydbd client и расширяем его на существующем public API. Из справки ydbd убираем устаревшие и заменённые команды; их прежние вызовы пока работают.",
+  "summary": "Встраиваем YDB CLI как ydbd client и расширяем его на существующем public API. Корневой admin скрываем из справки; для оставшихся команд BlobStorage и Console временно открываем те же вызовы под tools admin.",
   "principle": "Новые клиентские команды добавляются в общий YDB CLI, а не в старые сетевые ветки ydbd. До отключения старого пути проверяем доступность полноценной замены; скрытие из справки само по себе не отключает команду.",
-  "rootOrder": ["server", "client", "admin", "internal", "config"],
+  "rootOrder": ["server", "client", "tools"],
   "targetNodes": {
-    "internal scheme execute": { "description": "Execute schema protobuf", "subtreeSummary": "предварительное имя" }
+    "tools": { "description": "Work with local server resources and internal APIs", "childOrder": ["admin", "config", "disk", "scheme"] },
+    "tools admin": { "temporary": true, "subtreeSummary": "временное зеркало" },
+    "tools admin bs": { "aliases": ["blobstorage"], "description": "Blob Storage management" },
+    "tools disk": { "description": "Local PDisk operations", "childOrder": ["info", "format", "obliterate"] },
+    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf" }
   },
   "stages": [
     {
       "id": "deprecated",
       "label": "1. Скрытие и предупреждение",
-      "description": "Команда исчезает из --help, но выполняется; в stderr выводятся предупреждение и доступная замена либо сообщение об удалении без замены. Код возврата отражает результат операции."
+      "description": "Команда исчезает из --help, но выполняется. Если для этого вызова уже есть замена, в stderr выводим предупреждение с конкретной командой. Обычный вывод и код возврата не меняются."
     },
     {
       "id": "disabled",
@@ -29,27 +33,37 @@
   "changes": [
     {
       "path": "admin",
-      "action": "deprecate-tree",
+      "action": "hide-tree",
       "decision": "accepted",
-      "reason": "В корневом admin пока остаются команды без готовой замены. Новые сетевые команды добавляем в общий клиент: их можно вызвать как ydb … или ydbd client …."
+      "reason": "Скрываем всю ветку из --help, не отключая старые вызовы. Команды без замены из BlobStorage и Console временно видны в tools admin; нужные публичные команды добавляем в client."
     },
     {
-      "path": "admin blobstorage",
-      "action": "deprecate-tree",
+      "path": "tools",
+      "action": "add",
       "decision": "accepted",
-      "reason": "Скрываем только config propose storage-pools. На прежних местах остаются config init, config invoke, disk и genconfig static. Для этой ветки в ydb и ydbd client новых команд не добавляем."
+      "reason": "Серверные утилиты: работа с локальными ресурсами сервера и внутренним API. В общем клиенте ydb и ydbd client таких команд не добавляем."
+    },
+    {
+      "path": "tools admin",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Временное зеркало оставшихся команд BlobStorage и Console, с теми же обработчиками. Для каждой операции убираем оба пути, когда доступна замена и на неё переведены пользователи либо операция больше не нужна."
     },
     {
       "path": "admin blobstorage disk",
-      "action": "deprecate-tree",
+      "action": "move",
+      "targetPath": "tools disk",
       "decision": "accepted",
-      "reason": "Локальные дисковые команды остаются в ydbd admin blobstorage disk."
+      "replacement": "ydbd tools disk",
+      "reason": "Локальные операции сразу переносим в tools disk, минуя временное зеркало. Старые пути скрываем, сохраняя работоспособность."
     },
     {
-      "path": "config validate",
-      "action": "note",
+      "path": "config",
+      "action": "move",
+      "targetPath": "tools config",
       "decision": "accepted",
-      "reason": "Сохраняем ydbd config validate в корне."
+      "replacement": "ydbd tools config validate",
+      "reason": "Переносим локальную проверку файлов конфигурации в tools config validate. Старый путь скрываем, сохраняя работоспособность."
     },
     {
       "path": "cms",
@@ -66,27 +80,31 @@
     },
     {
       "path": "admin blobstorage config init",
-      "action": "deprecate",
+      "action": "move",
+      "targetPath": "tools admin bs config init",
       "decision": "accepted",
-      "reason": "Оставляем для кластеров на config v1. На v2 для запуска используется bootstrap, а для добавления нод и дисков — замена YAML-конфига. Пока не переведены все сценарии операторов, старый путь нужен."
+      "reason": "Временный видимый путь для процедур config v1. Пока не переведены все сценарии операторов, оба вызова работают."
     },
     {
       "path": "admin blobstorage config invoke",
-      "action": "note",
-      "decision": "open",
-      "reason": "Оставляем invoke в справке: существующие вызовы BSController, в том числе из скриптов, по-прежнему работают через ydbd."
+      "action": "move",
+      "targetPath": "tools admin bs config invoke",
+      "decision": "accepted",
+      "reason": "Временный видимый путь к тому же обработчику BSController. Существующие вызовы, в том числе из скриптов, продолжают работать через скрытый admin bs."
     },
     {
       "path": "admin blobstorage genconfig",
-      "action": "deprecate-tree",
+      "action": "move",
+      "targetPath": "tools admin bs genconfig",
       "decision": "accepted",
-      "reason": "Генератор static остаётся на прежнем месте: им пользуется kikimr_slice."
+      "reason": "Генератор static остаётся доступен, пока им пользуется kikimr_slice. Старые вызовы работают."
     },
     {
       "path": "admin console",
-      "action": "deprecate-tree",
+      "action": "move",
+      "targetPath": "tools admin console",
       "decision": "accepted",
-      "reason": "Оставляем всё поддерево в справке без изменений. Команды config/configs нужны на кластерах с V1."
+      "reason": "Временно показываем всё поддерево Console здесь, сохраняя прежние вызовы скрытыми. Команды config/configs нужны на кластерах с V1."
     },
     {
       "path": "admin database",
@@ -233,8 +251,8 @@
       "path": "db schema ls",
       "action": "hide",
       "decision": "accepted",
-      "replacement": "ydb scheme ls PATH — список объектов по пути",
-      "reason": "Для обычного списка по пути есть общий клиент. Старый вызов и его формат вывода пока сохраняются."
+      "replacement": "ydbd client scheme ls PATH — список объектов по пути",
+      "reason": "Для обычного списка по пути сразу предупреждаем в stderr. Например: Warning: 'ydbd db schema ls' is deprecated. Use 'ydbd client scheme ls /Root/app' instead. Старый вызов и его формат вывода пока сохраняются."
     },
     {
       "path": "db schema mkdir",
@@ -267,11 +285,11 @@
       "path": "db schema execute",
       "action": "hide",
       "decision": "accepted",
-      "replacement": "ydbd internal scheme execute (предварительное имя)",
+      "replacement": "ydbd tools scheme execute",
       "reason": "Переносим обработчик внутреннего protobuf SchemeShard в служебную ветку ydbd, не в публичный клиент. Старый путь остаётся рабочим."
     },
     {
-"path": "internal scheme execute",
+      "path": "tools scheme execute",
       "action": "add",
       "decision": "accepted",
       "reason": "Дежурному иногда нужно выполнить служебную операцию SchemeShard. Удалять эту возможность не предлагаем, как и объявлять внутренний protobuf публичным контрактом. Переносим существующий обработчик из db schema в явно служебный путь серверного бинарника. Это предложение для одной команды, а не место по умолчанию для остальных."

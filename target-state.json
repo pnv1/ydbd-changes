@@ -3,9 +3,9 @@
   "id": "target",
   "title": "Целевая структура команд ydbd",
   "columnLabel": "Конечная цель",
-  "summary": "В корне — server, client, internal, config и blobstorage. Внутри client показаны дополнения к плану 2026Q4: ID и атрибуты схемы, два расширения maintenance, а также отдельные предложения для admin cluster. Команды квартала сохраняются; здесь их не повторяем.",
+  "summary": "В корне — server, client и tools. В tools остаются config validate, disk и scheme execute, без временного зеркала admin. Внутри client показаны дополнения к плану 2026Q4: ID и атрибуты схемы, два расширения maintenance и отдельные предложения для admin cluster.",
   "principle": "Команды public API реализуются один раз в YDB CLI и доступны как ydb … и ydbd client …. Служебный db schema execute не переносится в public API.",
-  "rootOrder": ["server", "client", "internal", "config", "blobstorage"],
+  "rootOrder": ["server", "client", "tools"],
   "targetNodes": {
     "client": {
       "description": "YDB CLI (shared implementation)",
@@ -18,19 +18,22 @@
     "client admin cluster maintenance approve": { "subtreeSummary": "нужен public API" },
     "client admin cluster state": { "subtreeSummary": "обсуждается состав сводки" },
     "client admin cluster reassign-tablets": { "subtreeSummary": "отдельное предложение для стабильного CLI" },
-    "internal scheme execute": { "description": "Execute schema protobuf", "subtreeSummary": "предварительное имя" },
-    "blobstorage": {
-      "aliases": ["bs"],
-      "description": "Local BlobStorage tools"
-    },
-    "blobstorage disk": {
+    "tools": { "description": "Work with local server resources and internal APIs", "childOrder": ["config", "disk", "scheme"] },
+    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf" },
+    "tools disk": {
       "description": "Local PDisk operations",
       "childOrder": ["info", "format", "obliterate"]
     }
   },
   "changes": [
     {
-      "path": "internal scheme execute",
+      "path": "tools",
+      "action": "add",
+      "decision": "accepted",
+      "reason": "Постоянные серверные утилиты: локальные файлы и диски, операции через внутреннее API. Временное дерево tools admin уходит."
+    },
+    {
+      "path": "tools scheme execute",
       "action": "add",
       "decision": "accepted",
       "reason": "Служебную команду db schema execute переносим сюда, а не в общий клиент: она работает с внутренним форматом SchemeShard."
@@ -111,8 +114,8 @@
       "path": "admin",
       "action": "remove-tree",
       "decision": "accepted",
-      "replacement": "Общий YDB CLI: ydb … / ydbd client …; локальные дисковые операции — ydbd bs disk",
-      "reason": "Убираем старую корневую ветку admin, но не административные операции вообще: нужные клиентские возможности реализуются в общем YDB CLI, включая ydbd client admin. Это не механическое перенаправление всего старого admin. Локальные дисковые команды вынесены в blobstorage; legacy и утратившие необходимость инструменты удаляются по своим условиям."
+      "replacement": "Общий YDB CLI: ydb … / ydbd client …; локальные дисковые операции — ydbd tools disk",
+      "reason": "Клиентские операции доступны через общий CLI. Остальные команды выводим из эксплуатации по мере появления замены или отказа от сценария; скрытые admin и соответствующие команды временного tools admin удаляем вместе."
     },
     {
       "path": "admin node",
@@ -123,10 +126,10 @@
     {
       "path": "admin blobstorage disk",
       "action": "move",
-      "targetPath": "blobstorage disk",
+      "targetPath": "tools disk",
       "decision": "accepted",
-      "replacement": "ydbd blobstorage disk",
-      "reason": "Переносим ветку в корень только после того, как в admin blobstorage останутся видимыми только целевые offline-команды. Меняется лишь префикс admin bs → bs; старые пути оставляем скрытыми для совместимости. BlobStorage оставляет место и для других offline-инструментов хранилища."
+      "replacement": "ydbd tools disk",
+      "reason": "Постоянный путь к локальным дисковым операциям. Старые вызовы admin bs disk временно работают скрыто."
     },
     {
       "path": "admin blobstorage config propose",
@@ -140,13 +143,13 @@
       "action": "remove",
       "decision": "accepted",
       "replacement": "На V2: ydb admin cluster bootstrap для запуска, ydb admin cluster config replace для расширения",
-      "reason": "Отдельный init на V2 не нужен для этих двух сценариев. Старый путь нужен, пока поддерживается V1 или не переведены другие сценарии и автоматизация."
+      "reason": "Отдельный init на V2 не нужен для этих двух сценариев. Оба пути работают, пока поддерживается V1 или не переведены другие сценарии и автоматизация."
     },
     {
       "path": "admin blobstorage config invoke",
       "action": "remove",
       "decision": "accepted",
-      "reason": "Это долгосрочная цель, не изменение текущего квартала. После завершения работ над public API BSController нужно определить, чем заменить используемые вызовы для хостов и пулов. До этого invoke остаётся в справке и работает как прежде."
+      "reason": "После доработки public API BSController нужно определить замену для используемых вызовов и перевести скрипты. До этого invoke виден в tools admin и работает по скрытому старому пути."
     },
     {
       "path": "admin blobstorage genconfig",
@@ -160,13 +163,15 @@
       "action": "remove-tree",
       "decision": "accepted",
       "replacement": "Переход на config v2",
-      "reason": "config/configs теряют назначение после перехода последних кластеров на V2. Для execute отдельного решения нет; проверки по имени и показ изменений конфига — кандидаты, не утверждённые команды."
+      "reason": "config/configs теряют назначение после перехода последних кластеров на V2. Для execute отдельного решения нет; проверки по имени и показ изменений конфига — кандидаты, не утверждённые команды. Каждый старый путь удаляем вместе с его временным зеркалом."
     },
     {
-      "path": "config validate",
-      "action": "note",
+      "path": "config",
+      "action": "move",
+      "targetPath": "tools config",
       "decision": "accepted",
-      "reason": "Сохраняем ydbd config validate в корне."
+      "replacement": "ydbd tools config validate",
+      "reason": "Постоянный путь к локальной проверке файлов конфигурации. Старый путь временно работает скрыто."
     },
     {
       "path": "cms",
@@ -200,7 +205,7 @@
       "path": "db schema execute",
       "action": "remove",
       "decision": "accepted",
-      "replacement": "ydbd internal scheme execute (предварительное имя)",
+      "replacement": "ydbd tools scheme execute",
       "reason": "Служебная операция остаётся в серверном бинарнике. Предоставлять произвольные внутренние операции SchemeShard через public API не планируется."
     },
     {

@@ -128,14 +128,14 @@
       "ydbd db schema attribute del /Root/sales team"
     ]
   },
-  "internal scheme execute": {
-    "usage": "ydbd internal scheme execute SCHEMA_PROTO [--txid]",
+  "tools scheme execute": {
+    "usage": "ydbd tools scheme execute SCHEMA_PROTO [--txid]",
     "options": [
       "SCHEMA_PROTO — файл с внутренним TModifyScript либо сам protobuf в текстовом виде.",
       "-t, --txid — напечатать ID транзакции, если сервер его вернул. Это перенос существующей служебной команды, не публичный API."
     ],
     "examples": [
-      "ydbd internal scheme execute schema-script.pb.txt --txid"
+      "ydbd tools scheme execute schema-script.pb.txt --txid"
     ],
     "before": [
       "ydbd db schema execute schema-script.pb.txt --txid"

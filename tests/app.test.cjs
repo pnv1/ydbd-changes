@@ -134,15 +134,15 @@ test('all seven recovered facts and their links are available in both horizons',
   const ui = await loadApp();
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
-    const { left } = ui.app.trees();
+    const { left, right } = ui.app.trees();
     for (const [command, ...facts] of recoveredNotes) {
-      const node = left.find(candidate => candidate.path === command);
-      const comment = ui.app.commentFor(node, 'before');
+      const before = left.find(candidate => candidate.path === command);
+      const after = right.find(candidate => candidate.sourcePath === command);
+      const comment = ui.app.commentFor(before, 'before') || ui.app.commentFor(after, 'after');
       assert.ok(comment, `${mode}: ${command}`);
       const note = ui.app.notes[command];
       assert.equal(comment.context, mode === 'target' ? note.targetText ?? note.text : note.text);
       for (const fact of facts) assert.match(comment.context, fact, `${mode}: ${command}`);
-      assert.equal(ui.app.commentFor(node, 'after'), null);
     }
     const execute = ui.app.notes['admin tablet # execute'];
     assert.ok(execute.links.some(link => link.url.includes('change-scheme-limits#actions')));
@@ -179,17 +179,16 @@ test('special decisions retain distconf and no-replacement exceptions', async ()
   }
 });
 
-test('target help has five root branches and shows the proposed internal command', async () => {
+test('target help has server, client and permanent server tools, without the temporary mirror', async () => {
   const ui = await loadApp();
   ui.mode('target');
   assert.deepEqual(Array.from(ui.app.trees().right, node => node.path).filter(path => !path.startsWith('client ')), [
-    'ydbd', 'server', 'client', 'internal', 'internal scheme', 'internal scheme execute',
-    'config', 'config validate', 'blobstorage',
-    'blobstorage disk', 'blobstorage disk info', 'blobstorage disk format',
-    'blobstorage disk obliterate'
+    'ydbd', 'server', 'client', 'tools', 'tools config', 'tools config validate',
+    'tools disk', 'tools disk info', 'tools disk format', 'tools disk obliterate',
+    'tools scheme', 'tools scheme execute'
   ]);
   const { left, right, lines } = ui.app.trees();
-  assert.equal(right[0].childCount, 5);
+  assert.equal(right[0].childCount, 3);
   assert.ok(!right.some(node => node.path === 'admin'));
   assert.ok(right.some(node => node.path === 'client admin cluster maintenance approve'));
   assert.ok(right.some(node => node.path === 'client scheme user-attributes list'));
@@ -203,17 +202,17 @@ test('target help has five root branches and shows the proposed internal command
   assert.doesNotMatch(ui.diff.innerHTML, /class="child-count">0<\/span>/);
 });
 
-test('both proposals show the tentative replacement, not a change to the original snapshot', async () => {
+test('both proposals show the server-only scheme command without changing the original snapshot', async () => {
   const ui = await loadApp();
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
     const { left, right } = ui.app.trees();
-    const replacement = 'internal scheme execute';
+    const replacement = 'tools scheme execute';
     const old = left.find(node => node.path === 'db schema execute');
     assert.ok(ui.app.commentFor(old, 'before').replacement.includes('ydbd ' + replacement));
     assert.ok(!left.some(node => node.path === replacement));
     assert.ok(!right.some(node => node.path === old.path));
-    assert.match(right.find(node => node.path === replacement).subtreeSummary, /предварительное имя/);
+    assert.match(right.find(node => node.path === replacement).description, /internal protobuf/);
   }
 });
 
@@ -284,34 +283,51 @@ test('mode round trips do not duplicate the added client or mutate the current s
   const collapsed = ui.app.trees();
   assert.equal(collapsed.left.length, 1);
   assert.equal(collapsed.right.length, 1);
-  assert.equal(collapsed.right[0].childCount, 5);
-  assert.match(ui.diff.innerHTML, /class="child-count">5<\/span>/);
+  assert.equal(collapsed.right[0].childCount, 3);
+  assert.match(ui.diff.innerHTML, /class="child-count">3<\/span>/);
   ui.click('collapse', 'ydbd');
-  assert.equal(ui.app.trees().right.filter(node => !node.path.startsWith('client ')).length, 13);
+  assert.equal(ui.app.trees().right.filter(node => !node.path.startsWith('client ')).length, 12);
 });
 
-test('Q4 uses red for paths leaving help and neutral for retained legacy paths', async () => {
+test('Q4 uses red for old paths leaving help and keeps server unchanged', async () => {
   const ui = await loadApp();
-  const { right, lines } = ui.app.trees();
-  assert.ok(!right.some(node => node.path === 'blobstorage'));
-  for (const command of ['server', 'admin blobstorage disk', 'admin blobstorage config init',
-    'admin blobstorage config invoke', 'admin blobstorage genconfig static', 'admin console',
-    'config', 'config validate']) {
-    const row = lines.find(line => line.left?.path === command);
-    assert.equal(row?.right?.path, command);
-    assert.equal(row.type, 'same', command);
-  }
+  const { lines } = ui.app.trees();
+  const server = lines.find(line => line.left?.path === 'server');
+  assert.equal(server.right.path, 'server');
+  assert.equal(server.type, 'same');
   for (const command of ['cms', 'db', 'db minikql', 'db schema describe', 'db schema execute',
-    'admin blobstorage config propose storage-pools', 'admin debug', 'admin database',
+    'admin', 'admin blobstorage', 'admin blobstorage config init', 'admin blobstorage config invoke',
+    'admin blobstorage config propose storage-pools', 'admin blobstorage disk', 'admin blobstorage genconfig static',
+    'admin console', 'config', 'config validate', 'admin debug', 'admin database',
     'admin tablet # execute', 'admin tablet drain', 'admin tablet fill', 'whoami', 'discovery list']) {
     const row = lines.find(line => line.left?.path === command);
     assert.equal(row?.right, null, command);
     assert.equal(row.type, 'removed', command);
   }
-  const invoke = lines.find(line => line.left?.path === 'admin blobstorage config invoke');
-  const comment = ui.app.commentFor(invoke.left, 'before');
-  assert.equal(comment.action, 'note', 'no Q4 deprecation of invoke');
-  assert.doesNotMatch(comment.reason, /public API.*BSController/);
+  const ls = lines.find(line => line.left?.path === 'db schema ls');
+  assert.match(ui.app.commentFor(ls.left, 'before').reason, /stderr.*Warning: 'ydbd db schema ls' is deprecated\. Use 'ydbd client scheme ls \/Root\/app' instead\./);
+});
+
+test('Q4 has only the required tools and colors only the temporary admin mirror orange', async () => {
+  const ui = await loadApp();
+  const { right } = ui.app.trees();
+  const find = path => right.find(node => node.path === path);
+  assert.deepEqual(Array.from(right.filter(node => node.guides.length === 0 && !node.isRoot), node => node.path),
+    ['server', 'client', 'tools']);
+  assert.equal(find('tools').description, 'Work with local server resources and internal APIs');
+  assert.deepEqual(Array.from(right.filter(node => node.temporary), node => node.path), [
+    'tools admin', 'tools admin bs', 'tools admin bs config', 'tools admin bs config init',
+    'tools admin bs config invoke', 'tools admin bs genconfig', 'tools admin bs genconfig static',
+    'tools admin console'
+  ]);
+  assert.equal(find('tools admin bs config invoke').sourcePath, 'admin blobstorage config invoke');
+  assert.match(ui.diff.innerHTML, /class="diff-cell temporary" data-side="after" data-path="tools admin bs config invoke"/);
+  assert.match(ui.diff.innerHTML, /class="diff-cell added" data-side="after" data-path="tools disk"/);
+  assert.equal(ui.app.commentPresentation(ui.app.commentFor(find('tools admin'), 'after'), 'after').status, 'Временное зеркало');
+  for (const path of ['tools config validate', 'tools disk info', 'tools disk format', 'tools disk obliterate', 'tools scheme execute']) {
+    assert.equal(find(path)?.temporary, undefined, path);
+    assert.ok(find(path), path);
+  }
 });
 
 test('Q4 hides the legacy admin node subtree before removal and keeps client node commands', async () => {
@@ -603,27 +619,27 @@ test('moved commands carry shared context to the new side only', async () => {
   ui.app.notes = { ...ui.app.notes, [source]: { text: 'Disk info stays local.' } };
   const { left, right } = ui.app.trees();
   const before = left.find(node => node.path === source);
-  const after = right.find(node => node.path === 'blobstorage disk info');
+  const after = right.find(node => node.path === 'tools disk info');
   assert.equal(ui.app.commentFor(before, 'before'), null);
   assert.equal(ui.app.commentFor(after, 'after').context, 'Disk info stays local.');
-  ui.click('comment', 'target:after:blobstorage disk info');
+  ui.click('comment', 'target:after:tools disk info');
   assert.equal((ui.diff.innerHTML.match(/<article class="inline-comment /g) || []).length, 1);
   assert.match(ui.diff.innerHTML, /Disk info stays local\./);
 });
 
 test('the legacy admin console starts folded and opens on both sides', async () => {
   const ui = await loadApp();
-  const check = (nodes, collapsed) => {
-    assert.equal(nodes.find(node => node.path === 'admin console').collapsed, collapsed);
-    assert.equal(nodes.some(node => node.path === 'admin console config'), !collapsed);
+  const check = (nodes, path, collapsed) => {
+    assert.equal(nodes.find(node => node.path === path).collapsed, collapsed);
+    assert.equal(nodes.some(node => node.path === path + ' config'), !collapsed);
   };
   ui.mode('target');
-  check(ui.app.trees().left, true);
+  check(ui.app.trees().left, 'admin console', true);
   ui.mode('near-term');
   for (const collapsed of [true, false]) {
     const { left, right } = ui.app.trees();
-    check(left, collapsed);
-    check(right, collapsed);
+    check(left, 'admin console', collapsed);
+    check(right, 'tools admin console', collapsed);
     if (collapsed) ui.click('collapse', 'admin console');
   }
 });
@@ -631,21 +647,22 @@ test('the legacy admin console starts folded and opens on both sides', async () 
 test('collapse stays synchronized, including the moved disk subtree across horizons', async () => {
   const ui = await loadApp();
   const source = 'admin blobstorage disk';
+  const target = 'tools disk';
   ui.click('collapse', source);
   let trees = ui.app.trees();
-  for (const side of [trees.left, trees.right]) {
-    assert.equal(side.find(node => node.path === source).collapsed, true);
-    assert.ok(!side.some(node => node.path.startsWith(`${source} `)));
+  for (const [side, path] of [[trees.left, source], [trees.right, target]]) {
+    assert.equal(side.find(node => node.path === path).collapsed, true);
+    assert.ok(!side.some(node => node.path.startsWith(`${path} `)));
   }
   ui.mode('target');
   trees = ui.app.trees();
   assert.equal(trees.left.find(node => node.path === source).collapsed, true);
-  assert.equal(trees.right.find(node => node.path === 'blobstorage disk').collapsed, true);
-  assert.ok(!trees.right.some(node => node.path.startsWith('blobstorage disk ')));
+  assert.equal(trees.right.find(node => node.path === target).collapsed, true);
+  assert.ok(!trees.right.some(node => node.path.startsWith(`${target} `)));
   ui.click('collapse', source);
   trees = ui.app.trees();
   assert.ok(trees.left.some(node => node.path === `${source} info`));
-  assert.ok(trees.right.some(node => node.path === 'blobstorage disk info'));
+  assert.ok(trees.right.some(node => node.path === `${target} info`));
 });
 
 test('comment text/link labels are escaped and unsafe protocols never become links', async () => {

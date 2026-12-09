@@ -122,6 +122,11 @@ function hasVisibleTarget(node) {
   return node.synthetic || node.children.some(hasVisibleTarget);
 }
 
+function markTemporarySubtree(node) {
+  node.temporary = true;
+  node.children.forEach(markTemporarySubtree);
+}
+
 function buildTargetTree(currentTree) {
   const target = markTree(cloneTree(currentTree));
   const pendingParents = proposal.changes.filter(change => change.action === "add" && change.decision !== "accepted");
@@ -143,6 +148,7 @@ function buildTargetTree(currentTree) {
     if (metadata.aliases !== undefined) node.aliases = metadata.aliases;
     if (metadata.subtreeSummary !== undefined) node.subtreeSummary = metadata.subtreeSummary;
     if (metadata.runnable) node.runnable = true;
+    if (metadata.temporary) markTemporarySubtree(node);
     if (metadata.childOrder) {
       const order = new Map(metadata.childOrder.map((name, index) => [name, index]));
       node.children.sort((left, right) =>
@@ -351,6 +357,7 @@ function commentFor(node, side) {
 
   return {
     ...(node.change || { action: "note" }),
+    temporary: node.temporary,
     // A branch-level replacement is not necessarily a replacement for a leaf
     // (e.g. creating a lock cannot replace manual approval of an old request).
     replacement: ownChange || !context ? node.change?.replacement : undefined,
@@ -405,6 +412,7 @@ function renderHelp(help) {
 }
 
 function commentPresentation(comment, side) {
+  if (side === "after" && comment.temporary) return { tone: "temporary", status: "Временное зеркало" };
   if (comment.action === "add") return { tone: "added", status: "Новый путь" };
   if (comment.action === "embed") return { tone: "neutral", status: "Встроенный клиент" };
   if (comment.action === "modify") return { tone: "modified", status: "Изменение команды" };
@@ -490,8 +498,10 @@ function renderCell(node, type, side, ghostDepths = []) {
   if (!node) return renderGhostCell(ghostDepths);
 
   const hiddenReference = node.reference && node.change?.action === "hide-tree";
-  const cellType = hiddenReference ? "reference removed" : node.reference ? "reference" : type === "same" ? "" : type;
-  const marker = hiddenReference || cellType === "removed" || cellType === "hidden" ? "−" : cellType === "added" ? "+" : ["modified", "deprecated"].includes(cellType) ? "~" : "";
+  const cellType = hiddenReference ? "reference removed" : node.reference ? "reference" :
+    node.temporary ? "temporary" : type === "same" ? "" : type;
+  const marker = hiddenReference || cellType === "removed" || cellType === "hidden" ? "−" :
+    ["added", "temporary"].includes(cellType) ? "+" : ["modified", "deprecated"].includes(cellType) ? "~" : "";
   const aliases = node.aliases?.length ? `<span class="aliases">(${escapeHtml(node.aliases.join(", "))})</span>` : "";
   // A shared external tree is not a leaf command. Keep this qualification
   // visible even when optional descriptions are switched off.

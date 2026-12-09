@@ -21,7 +21,7 @@
         </label>
       </div>
       <ul class="responsibility-list">
-        <li><code>ydbd</code><span>сервер, локальные файлы и диски, служебные операции в <code>internal</code> и встроенный YDB CLI в <code>client</code></span></li>
+        <li><code>ydbd</code><span>запуск сервера, встроенный YDB CLI в <code>client</code>, работа с локальными ресурсами сервера и внутренним API в <code>tools</code></span></li>
         <li><code>ydb</code><span>та же реализация клиентских команд, что и <code>ydbd client</code>: работа с YDB через public API, общие профили</span></li>
         <li><code>ydbops</code><span>эксплуатационные операции, в том числе с SSH, Kubernetes и другой внешней инфраструктурой</span></li>
       </ul>
@@ -40,14 +40,15 @@
         <div class="color-legend" aria-label="Как читать план квартала">
           <span class="intro-rule removed">− Скрываем из справки; старый вызов работает</span>
           <span class="intro-rule added">+ Новый путь</span>
+          <span class="intro-rule temporary">+ Временное зеркало</span>
           <span class="intro-rule modified">~ Дополняем команду</span>
           <span class="intro-rule reference">Штриховка — ветки в <code>ydbd</code> не было. Для сравнения показан отдельный <code>ydb</code>.</span>
         </div>
         <nav class="diff-shortcuts" aria-label="Переход по дереву">
           Перейти к изменениям
           <button type="button" data-jump="client">в YDB CLI</button>
-          <button type="button" data-jump="admin">в старых командах ydbd</button>
-          <button type="button" data-jump="internal scheme execute" data-show-help>зачем internal</button>
+          <button type="button" data-jump="tools admin" data-show-help>временное зеркало</button>
+          <button type="button" data-jump="tools scheme execute" data-show-help>служебная работа со схемой</button>
           <button type="button" data-jump="client scheme cp" data-show-help>копирование таблицы</button>
           <button type="button" data-jump="client admin database create" data-show-help>создание БД</button>
           <button type="button" data-jump="client admin cluster maintenance lock host" data-show-help>обслуживание хоста</button>
