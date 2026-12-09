@@ -108,7 +108,6 @@ button { font: inherit; }
 
 .intro-rule.removed { background: var(--red-bg); }
 .intro-rule.hidden, .intro-rule.relocated { background: var(--orange-bg); }
-.intro-rule.deprecated { background: var(--yellow-bg); }
 .intro-rule.added { background: var(--green-bg); }
 .intro-rule.neutral { background: var(--surface-alt); }
 .intro-rule.modified { background: var(--blue-bg); }
