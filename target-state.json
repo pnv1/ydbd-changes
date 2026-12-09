@@ -15,7 +15,7 @@
     "client admin cluster state": { "subtreeSummary": "обсуждается состав сводки" },
     "client admin cluster reassign-tablets": { "subtreeSummary": "отдельное предложение для стабильного CLI" },
     "tools": { "description": "Work with local server resources and internal APIs", "childOrder": ["config", "disk", "scheme"] },
-    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf" },
+    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] },
     "tools disk": {
       "description": "Local PDisk operations",
       "childOrder": ["info", "format", "obliterate"]
@@ -27,12 +27,6 @@
       "action": "add",
       "decision": "accepted",
       "reason": "Постоянные серверные утилиты: локальные файлы и диски, операции через внутреннее API. Временное дерево tools admin уходит."
-    },
-    {
-      "path": "tools scheme execute",
-      "action": "add",
-      "decision": "accepted",
-      "reason": "Служебную команду db schema execute переносим сюда, а не в общий клиент: она работает с внутренним форматом SchemeShard."
     },
     {
       "path": "client",
@@ -199,10 +193,11 @@
     },
     {
       "path": "db schema execute",
-      "action": "remove",
+      "action": "move",
+      "targetPath": "tools scheme execute",
       "decision": "accepted",
       "replacement": "ydbd tools scheme execute",
-      "reason": "Служебная операция остаётся в серверном бинарнике. Предоставлять произвольные внутренние операции SchemeShard через public API не планируется."
+      "reason": "Служебная операция остаётся в серверном бинарнике под новым путём. Внутренний protobuf SchemeShard не выносим в public API."
     },
     {
       "path": "db schema user-attribute",

@@ -304,17 +304,23 @@ test('the target client keeps the entire Q4 tree and applies later additions', a
   assert.deepEqual(ui.app.visibleClientPaths(), quarter, 'target overlays never mutate the Q4 tree');
 });
 
-test('both proposals show the server-only scheme command without changing the original snapshot', async () => {
+test('both proposals mark the server-only scheme command as moved', async () => {
   const ui = await loadApp();
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
-    const { left, right } = ui.app.trees();
+    const { left, right, lines } = ui.app.trees();
     const replacement = 'tools scheme execute';
     const old = left.find(node => node.path === 'db schema execute');
-    assert.ok(ui.app.commentFor(old, 'before').replacement.includes('ydbd ' + replacement));
+    const adopted = right.find(node => node.path === replacement);
+    const comment = ui.app.commentFor(adopted, 'after');
+    assert.equal(old.change.action, 'move');
+    assert.equal(lines.find(line => line.left === old).type, 'hidden');
+    assert.equal(adopted.sourcePath, old.path);
+    assert.equal(comment.replacement, 'ydbd ' + replacement);
+    assert.ok(comment.help);
     assert.ok(!left.some(node => node.path === replacement));
     assert.ok(!right.some(node => node.path === old.path));
-    assert.match(right.find(node => node.path === replacement).description, /internal protobuf/);
+    assert.match(adopted.description, /internal protobuf/);
   }
 });
 
@@ -401,14 +407,14 @@ test('Q4 distinguishes hiding a path from moving it and keeps server unchanged',
   const server = lines.find(line => line.left?.path === 'server');
   assert.equal(server.right.path, 'server');
   assert.equal(server.type, 'same');
-  for (const command of ['cms', 'db', 'db minikql', 'db schema describe', 'db schema execute',
+  for (const command of ['cms', 'db', 'db minikql', 'db schema describe',
     'admin', 'admin blobstorage', 'admin blobstorage config propose storage-pools', 'admin debug', 'admin database',
     'admin tablet # execute', 'admin tablet drain', 'admin tablet fill', 'whoami', 'discovery list']) {
     const row = lines.find(line => line.left?.path === command);
     assert.equal(row?.right, null, command);
     assert.equal(row.type, 'removed', command);
   }
-  for (const command of ['config', 'config validate', 'admin blobstorage config init', 'admin blobstorage config invoke',
+  for (const command of ['config', 'config validate', 'db schema execute', 'admin blobstorage config init', 'admin blobstorage config invoke',
     'admin blobstorage disk', 'admin blobstorage genconfig static', 'admin console']) {
     const row = lines.find(line => line.left?.path === command);
     assert.equal(row?.right, null, command);

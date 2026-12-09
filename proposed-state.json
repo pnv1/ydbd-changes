@@ -11,7 +11,7 @@
     "tools admin": { "temporary": true, "subtreeSummary": "временное зеркало" },
     "tools admin bs": { "aliases": ["blobstorage"], "description": "Blob Storage management" },
     "tools disk": { "description": "Local PDisk operations", "childOrder": ["info", "format", "obliterate"] },
-    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf" }
+    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] }
   },
   "stages": [
     {
@@ -283,16 +283,11 @@
     },
     {
       "path": "db schema execute",
-      "action": "hide",
+      "action": "move",
+      "targetPath": "tools scheme execute",
       "decision": "accepted",
       "replacement": "ydbd tools scheme execute",
-      "reason": "Переносим обработчик внутреннего protobuf SchemeShard в служебную ветку ydbd, не в публичный клиент. Старый путь остаётся рабочим."
-    },
-    {
-      "path": "tools scheme execute",
-      "action": "add",
-      "decision": "accepted",
-      "reason": "Дежурному иногда нужно выполнить служебную операцию SchemeShard. Удалять эту возможность не предлагаем, как и объявлять внутренний protobuf публичным контрактом. Переносим существующий обработчик из db schema в явно служебный путь серверного бинарника. Это предложение для одной команды, а не место по умолчанию для остальных."
+      "reason": "Служебную операцию SchemeShard переносим с тем же обработчиком и внутренним protobuf, не добавляя её в публичный клиент. Старый путь скрываем, но он продолжает работать."
     },
     {
       "path": "db schema user-attribute",
