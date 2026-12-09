@@ -342,10 +342,8 @@ function lcsDiff(left, right) {
       j += 1;
     } else {
       const action = left[i].change?.action;
-      const type = left[i].reference ? "reference" :
-        activeMode !== "near-term" && (action === "hide" || action === "hide-tree" || action === "move")
-        ? "hidden"
-        : "removed";
+      const orange = action === "move" || (activeMode !== "near-term" && (action === "hide" || action === "hide-tree"));
+      const type = left[i].reference ? "reference" : orange ? "hidden" : "removed";
       diff.push({ left: left[i], right: null, type });
       i += 1;
     }

@@ -395,20 +395,25 @@ test('mode round trips do not duplicate the added client or mutate the current s
   assert.equal(ui.app.trees().right.filter(node => !node.path.startsWith('client ')).length, 12);
 });
 
-test('Q4 uses red for old paths leaving help and keeps server unchanged', async () => {
+test('Q4 distinguishes hiding a path from moving it and keeps server unchanged', async () => {
   const ui = await loadApp();
   const { lines } = ui.app.trees();
   const server = lines.find(line => line.left?.path === 'server');
   assert.equal(server.right.path, 'server');
   assert.equal(server.type, 'same');
   for (const command of ['cms', 'db', 'db minikql', 'db schema describe', 'db schema execute',
-    'admin', 'admin blobstorage', 'admin blobstorage config init', 'admin blobstorage config invoke',
-    'admin blobstorage config propose storage-pools', 'admin blobstorage disk', 'admin blobstorage genconfig static',
-    'admin console', 'config', 'config validate', 'admin debug', 'admin database',
+    'admin', 'admin blobstorage', 'admin blobstorage config propose storage-pools', 'admin debug', 'admin database',
     'admin tablet # execute', 'admin tablet drain', 'admin tablet fill', 'whoami', 'discovery list']) {
     const row = lines.find(line => line.left?.path === command);
     assert.equal(row?.right, null, command);
     assert.equal(row.type, 'removed', command);
+  }
+  for (const command of ['config', 'config validate', 'admin blobstorage config init', 'admin blobstorage config invoke',
+    'admin blobstorage disk', 'admin blobstorage genconfig static', 'admin console']) {
+    const row = lines.find(line => line.left?.path === command);
+    assert.equal(row?.right, null, command);
+    assert.equal(row.type, 'hidden', command);
+    assert.ok(ui.diff.innerHTML.includes(`class="diff-cell hidden" data-side="before" data-path="${command}"`), command);
   }
   const ls = lines.find(line => line.left?.path === 'db schema ls');
   assert.match(ui.app.commentFor(ls.left, 'before').reason, /stderr.*Warning: 'ydbd db schema ls' is deprecated\. Use 'ydbd client scheme ls \/Root\/app' instead\./);
