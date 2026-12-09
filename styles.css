@@ -589,7 +589,6 @@ button { font: inherit; }
 .help-output pre, .help-file pre { color: var(--ink); font-size: 12px; }
 .help-file, .help-input-note { margin: 4px 0; }
 .help-input-note { font-size: 12px; }
-.help-back { display: inline-block; margin-top: 9px; color: var(--focus); }
 
 @keyframes reveal-comment {
   from { opacity: 0; transform: translateY(-3px); }

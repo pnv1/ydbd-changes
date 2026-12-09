@@ -447,7 +447,6 @@ function renderHelp(help) {
     ${examples("Было", help.before)}
     ${commands.length ? `<h4>${help.before?.length ? "Предлагается" : "Примеры"}${[...results.values()].some(example => example.stdout || example.stderr) ? " · пример вывода" : ""}</h4>${commandExamples}` : ""}
     ${input || help.inputNote ? `<h4>Входные файлы</h4>${help.inputNote ? `<p class="help-input-note">${escapeHtml(help.inputNote)}</p>` : ""}${input}` : ""}
-    <a class="help-back" href="#horizon-label">↑ К выбору примера</a>
   </section>`;
 }
 

@@ -571,7 +571,9 @@ test('cards show example outputs, YAML, and unchanged input formats', async () =
     ['tools config validate', /<span>stderr<\/span><pre><code>OK<\/code>/]
   ]) {
     ui.click('comment', 'near-term:after:' + command);
-    assert.match(ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0], contents, command);
+    const card = ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0];
+    assert.match(card, contents, command);
+    assert.doesNotMatch(card, /href="#horizon-label"/, command);
     ui.click('comment', 'near-term:after:' + command);
   }
 });
