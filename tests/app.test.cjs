@@ -29,7 +29,7 @@ function element(dataset = {}) {
   };
 }
 
-async function loadApp({ failedFile, fetchError, dataOverrides = {} } = {}) {
+async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefaults = false } = {}) {
   const elements = new Map([
     ['#diff', element()],
     ['#description-toggle', element()],
@@ -66,6 +66,11 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {} } = {}) {
       get current() { return currentState; },
       get mode() { return activeMode; },
       get expanded() { return expandedComments; },
+      visibleClientPaths() {
+        const client = findNode(comparisonTrees(currentState).after, 'client');
+        const visit = node => [node.path, ...visibleChildren(node, true).flatMap(visit)];
+        return client ? visit(client) : [];
+      },
       trees() {
         const { before, after } = comparisonTrees(currentState);
         const left = flatten(withRoot(before), false, [], true);
@@ -76,7 +81,7 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {} } = {}) {
   // Drain the fetch/JSON/Promise.all/render microtasks without a browser or deps.
   await new Promise(resolve => setImmediate(resolve));
   const diff = elements.get('#diff');
-  return {
+  const ui = {
     app: context.app,
     diff,
     elements,
@@ -94,6 +99,12 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {} } = {}) {
       });
     }
   };
+  // Most tests exercise expanded branches and use the quarterly view as their starting point.
+  if (!keepDefaults && ui.app.current) {
+    ui.mode('near-term');
+    ui.click('collapse', 'client');
+  }
+  return ui;
 }
 
 function commandPaths(nodes, parent = '') {
@@ -112,6 +123,23 @@ const recoveredNotes = [
   ['db schema execute', /nilnaz/, /инцидент/],
   ['db schema init', /legacy|устаревш/i]
 ];
+
+test('the demo opens on the target view with client collapsed', async () => {
+  const ui = await loadApp({ keepDefaults: true });
+  const client = () => ui.app.trees().right.find(node => node.path === 'client');
+  assert.equal(ui.app.mode, 'target');
+  assert.equal(ui.elements.get('#target-heading').textContent, 'Конечная цель');
+  assert.equal(client().collapsed, true);
+  assert.deepEqual(Array.from(ui.app.trees().right.slice(0, 4), node => node.path),
+    ['ydbd', 'server', 'client', 'tools']);
+
+  ui.mode('near-term');
+  assert.equal(client().collapsed, true);
+  ui.click('collapse', 'client');
+  assert.equal(client().collapsed, false);
+  ui.mode('target');
+  assert.equal(client().collapsed, false);
+});
 
 test('every shared note refers to an original command', async () => {
   const { app, requests } = await loadApp();
@@ -198,8 +226,32 @@ test('target help has server, client and permanent server tools, without the tem
   assert.equal(clientLine.left, null);
   assert.equal(clientLine.right.change.action, 'add');
   assert.equal(clientLine.right.collapsible, true);
-  assert.match(clientLine.right.subtreeSummary, /полное дерево YDB CLI, включая admin/);
+  assert.equal(clientLine.right.description, 'Run the embedded YDB CLI');
   assert.doesNotMatch(ui.diff.innerHTML, /class="child-count">0<\/span>/);
+});
+
+test('the target client keeps the entire Q4 tree and applies later additions', async () => {
+  const ui = await loadApp();
+  const quarter = ui.app.visibleClientPaths();
+  const q4Description = ui.app.trees().right.find(node => node.path === 'client scheme describe').description;
+  ui.mode('target');
+  const target = Array.from(ui.app.visibleClientPaths());
+  const visible = new Set(target);
+  assert.equal(visible.size, target.length, 'every path is unique');
+  for (const path of quarter) assert.ok(visible.has(path), path);
+  for (const path of ['client sql', 'client topic', 'client tools copy', 'client scheme cp',
+    'client scheme user-attributes get', 'client admin cluster maintenance approve']) {
+    assert.ok(visible.has(path), path);
+  }
+  for (const path of ['client update', 'client table attribute', 'client admin database attribute']) {
+    assert.ok(!target.some(node => node === path || node.startsWith(path + ' ')), path);
+  }
+  const describe = ui.app.trees().right.find(node => node.path === 'client scheme describe');
+  assert.equal(describe.description, q4Description);
+  assert.equal(describe.change.action, 'modify');
+  assert.match(describe.subtreeSummary, /--show-id/);
+  ui.mode('near-term');
+  assert.deepEqual(ui.app.visibleClientPaths(), quarter, 'target overlays never mutate the Q4 tree');
 });
 
 test('both proposals show the server-only scheme command without changing the original snapshot', async () => {
@@ -236,16 +288,20 @@ test('the new client comment exists only on the target side and toggles inline',
   assert.ok(!ui.diff.innerHTML.includes('<article class="inline-comment '));
 });
 
-test('client subtree summary remains visible independently of optional descriptions', async () => {
+test('the client uses only its short English command description in both horizons', async () => {
   const ui = await loadApp();
   const toggle = ui.elements.get('#description-toggle');
-  for (const descriptions of [false, true, false]) {
-    toggle.checked = descriptions;
-    toggle.dispatch('change');
-    ui.mode('target');
-    assert.equal(ui.diff.classList.contains('hide-descriptions'), !descriptions);
-    assert.match(ui.diff.innerHTML, /class="[^"]*\bsubtree-summary\b[^"]*">[^<]*полное дерево YDB CLI, включая admin; ниже — дополнения к плану квартала<\/span>/);
-    assert.doesNotMatch(ui.diff.innerHTML, /class="command-description">полное дерево YDB CLI/);
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    const client = ui.app.trees().right.find(node => node.path === 'client');
+    assert.equal(client.badge, undefined);
+    assert.equal(client.subtreeSummary, undefined);
+    assert.match(ui.diff.innerHTML, /class="command-description">Run the embedded YDB CLI<\/span>/);
+    for (const descriptions of [false, true]) {
+      toggle.checked = descriptions;
+      toggle.dispatch('change');
+      assert.equal(ui.diff.classList.contains('hide-descriptions'), !descriptions);
+    }
   }
 });
 
@@ -259,7 +315,7 @@ test('target additions require an accepted decision and escape subtree metadata'
   assert.ok(!pending.app.trees().right.some(node => node.path === 'client'));
 
   client.decision = 'accepted';
-  target.targetNodes.client.subtreeSummary = '<img src=x onerror="bad()"> & summary';
+  target.targetNodes.client = { subtreeSummary: '<img src=x onerror="bad()"> & summary' };
   const escaped = await loadApp({ dataOverrides: { 'target-state.json': target } });
   escaped.mode('target');
   assert.match(escaped.diff.innerHTML, /&lt;img src=x onerror=&quot;bad\(\)&quot;&gt; &amp; summary/);
@@ -274,7 +330,7 @@ test('mode round trips do not duplicate the added client or mutate the current s
     const { left, right } = ui.app.trees();
     assert.equal(left.filter(node => node.path === 'client').length, mode === 'near-term' ? 1 : 0);
     assert.equal(right.filter(node => node.path === 'client').length, 1);
-    assert.equal(right.some(node => node.path === 'client scheme cp'), mode === 'near-term');
+    assert.ok(right.some(node => node.path === 'client scheme cp'));
     assert.equal(ui.elements.get('#quarter-controls').hidden, mode !== 'near-term');
     assert.equal(ui.elements.get('#target-legend').hidden, mode !== 'target');
     assert.equal(JSON.stringify(ui.app.current), JSON.stringify(JSON.parse(baseline)));

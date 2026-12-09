@@ -3,14 +3,10 @@
   "id": "target",
   "title": "Целевая структура команд ydbd",
   "columnLabel": "Конечная цель",
-  "summary": "В корне — server, client и tools. В tools остаются config validate, disk и scheme execute, без временного зеркала admin. Внутри client показаны дополнения к плану 2026Q4: ID и атрибуты схемы, два расширения maintenance и отдельные предложения для admin cluster.",
+  "summary": "В корне — server, client и tools. В tools остаются config validate, disk и scheme execute, без временного зеркала admin. В client показано полное дерево YDB CLI с изменениями 2026Q4 и последующими дополнениями.",
   "principle": "Команды public API реализуются один раз в YDB CLI и доступны как ydb … и ydbd client …. Служебный db schema execute не переносится в public API.",
   "rootOrder": ["server", "client", "tools"],
   "targetNodes": {
-    "client": {
-      "description": "YDB CLI (shared implementation)",
-      "subtreeSummary": "полное дерево YDB CLI, включая admin; ниже — дополнения к плану квартала"
-    },
     "client scheme ls": { "subtreeSummary": "--show-id" },
     "client scheme describe": { "subtreeSummary": "--show-id, --id, user attributes" },
     "client scheme user-attributes": { "subtreeSummary": "рабочее название" },
@@ -46,7 +42,7 @@
     },
     {
       "path": "client admin cluster maintenance lock host",
-      "action": "add",
+      "action": "modify",
       "decision": "accepted",
       "reason": "Базовый lock host уже входит в план 2026Q4. Здесь добавляется только режим --evict-vdisks: CMS инициирует перенос VDisk, а разрешение выдаёт после его завершения и остальных проверок. Предлагается расширить LockAction, не вводить отдельный RPC."
     },
@@ -70,13 +66,13 @@
     },
     {
       "path": "client scheme ls",
-      "action": "add",
+      "action": "modify",
       "decision": "accepted",
       "reason": "Сейчас ls уже перечисляет объекты по пути. После расширения SchemeService.ListDirectory опция --show-id добавит рядом с именем ID вида [72057594046678944:43]. Без флага вывод не меняется."
     },
     {
       "path": "client scheme describe",
-      "action": "add",
+      "action": "modify",
       "decision": "accepted",
       "reason": "После расширения SchemeService.DescribePath опция --show-id выведет ID объекта по пути, а --id 72057594046678944:43 или --id '[72057594046678944:43]' покажет путь и описание объекта по ID. В описании также появятся пользовательские атрибуты. Как показывать ещё создающийся объект и нужно ли ждать его готовности, решает команда SchemeShard; отдельные опции не зафиксированы."
     },

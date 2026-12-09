@@ -11,9 +11,9 @@ let currentState;
 let commandNotes = {};
 let commandHelp = {};
 let clientComparison;
-let activeMode = "near-term";
+let activeMode = "target";
 const proposals = new Map();
-const collapsedPaths = new Set(["admin console"]);
+const collapsedPaths = new Set(["admin console", "client"]);
 const expandedComments = new Set();
 
 function escapeHtml(value = "") {
@@ -127,7 +127,7 @@ function markTemporarySubtree(node) {
   node.children.forEach(markTemporarySubtree);
 }
 
-function buildTargetTree(currentTree) {
+function buildTargetTree(currentTree, embeddedClient) {
   const target = markTree(cloneTree(currentTree));
   const pendingParents = proposal.changes.filter(change => change.action === "add" && change.decision !== "accepted");
 
@@ -137,7 +137,17 @@ function buildTargetTree(currentTree) {
       insertPath(target, change.targetPath.split(" "), source, change);
     } else if (change.action === "add") {
       if (pendingParents.some(parent => change.path.startsWith(parent.path + " "))) return;
-      insertPath(target, change.path.split(" "), null, change);
+      if (change.path === embeddedClient?.path) {
+        // Start from the full Q4 client, preserving all subtree changes and visibility.
+        const [client] = cloneTree([embeddedClient]);
+        client.change = { ...change, target: true };
+        target.push(client);
+      } else {
+        insertPath(target, change.path.split(" "), null, change);
+      }
+    } else if (change.action === "modify") {
+      const node = findNode(target, change.path);
+      if (node) node.change = { ...change, target: true };
     }
   });
 
@@ -187,7 +197,7 @@ function prepareClient(snapshot, plan) {
   root.detail = snapshot.source;
   const standaloneUpdate = findNode(root.children, "client update");
   if (standaloneUpdate) standaloneUpdate.badge = "только отдельный ydb";
-  after.badge = "встроенный ydb";
+  after.description = "Run the embedded YDB CLI";
   after.change = { path: "client", action: "embed", reason: "Команды общего клиента можно вызвать как ydb … или как ydbd client …. Профили общие; встроенный клиент обновляется вместе с сервером." };
 
   const expanded = new Set(["client"]);
@@ -238,7 +248,7 @@ function prepareClient(snapshot, plan) {
 
 function comparisonTrees(current) {
   const before = markTree(current.commands);
-  const after = buildTargetTree(before);
+  const after = buildTargetTree(before, activeMode === "target" ? clientComparison?.after : undefined);
   if (activeMode === "near-term") {
     // Keep both copies on the same row, immediately after server.
     for (const [nodes, client] of [[before, clientComparison.before], [after, clientComparison.after]]) {

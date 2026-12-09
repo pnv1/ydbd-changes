@@ -31,12 +31,12 @@
       <div class="horizon-heading">
         <span id="horizon-label">Горизонт изменений</span>
         <div class="segmented-control" role="group" aria-label="Выбрать горизонт изменений">
-          <button type="button" class="horizon-button is-active" data-proposal="near-term" aria-controls="diff" aria-pressed="true">План 2026Q4</button>
-          <button type="button" class="horizon-button" data-proposal="target" aria-controls="diff" aria-pressed="false">Конечная цель</button>
+          <button type="button" class="horizon-button" data-proposal="near-term" aria-controls="diff" aria-pressed="false">План 2026Q4</button>
+          <button type="button" class="horizon-button is-active" data-proposal="target" aria-controls="diff" aria-pressed="true">Конечная цель</button>
         </div>
       </div>
       <p id="proposal-summary" class="proposal-summary" aria-live="polite"></p>
-      <div id="quarter-controls">
+      <div id="quarter-controls" hidden>
         <div class="color-legend" aria-label="Как читать план квартала">
           <span class="intro-rule removed">− Скрываем из справки; старый вызов работает</span>
           <span class="intro-rule added">+ Новый путь</span>
@@ -55,7 +55,7 @@
         </nav>
         <p class="proposal-summary">У новых команд справа нажмите на значок комментария: внутри — синтаксис, опции и примеры.</p>
       </div>
-      <div id="target-legend" class="color-legend" aria-label="Как читать целевое дерево" hidden>
+      <div id="target-legend" class="color-legend" aria-label="Как читать целевое дерево">
         <span class="intro-rule removed">Выводим старую команду из эксплуатации</span>
         <span class="intro-rule hidden">Скрываем старый путь</span>
         <span class="intro-rule deprecated">Сейчас оставляем, но планируем депрекейтить</span>
@@ -71,7 +71,7 @@
 
     <div class="diff-head">
       <div>Текущее состояние</div>
-      <div id="target-heading">План 2026Q4</div>
+      <div id="target-heading">Конечная цель</div>
     </div>
 
     <section id="diff" class="diff hide-descriptions" aria-label="Изменения структуры команд">
