@@ -7,7 +7,6 @@
   "principle": "Новые клиентские команды добавляются в общий YDB CLI, а не в старые сетевые ветки ydbd. До отключения старого пути проверяем доступность полноценной замены; скрытие из справки само по себе не отключает команду.",
   "rootOrder": ["server", "client", "admin", "internal", "config"],
   "targetNodes": {
-    "admin node *": { "runnable": true, "subtreeSummary": "в том числе node . — нода, принявшая запрос" },
     "internal scheme execute": { "description": "Execute schema protobuf", "subtreeSummary": "предварительное имя" }
   },
   "stages": [
@@ -111,9 +110,9 @@
     },
     {
       "path": "admin node",
-      "action": "deprecate-tree",
+      "action": "hide-tree",
       "decision": "accepted",
-      "reason": "Старый admin node . пока остаётся: он показывает ноду, ответившую на запрос. В новом клиенте get ищет по известному ID, list --host показывает все ноды хоста. Аналог точки пока не предлагаем."
+      "reason": "Скрываем всю ветку из --help, включая admin node .; старые вызовы продолжают работать. Для поиска по ID или хосту есть новые get и list --host. Удаляем старую ветку после проверки, что известных использований не осталось, в том числе в старых режимах rolling_restart."
     },
     {
       "path": "admin node * fill",

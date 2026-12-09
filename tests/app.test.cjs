@@ -296,14 +296,14 @@ test('Q4 uses red for paths leaving help and neutral for retained legacy paths',
   assert.ok(!right.some(node => node.path === 'blobstorage'));
   for (const command of ['server', 'admin blobstorage disk', 'admin blobstorage config init',
     'admin blobstorage config invoke', 'admin blobstorage genconfig static', 'admin console',
-    'admin node *', 'config', 'config validate']) {
+    'config', 'config validate']) {
     const row = lines.find(line => line.left?.path === command);
     assert.equal(row?.right?.path, command);
     assert.equal(row.type, 'same', command);
   }
   for (const command of ['cms', 'db', 'db minikql', 'db schema describe', 'db schema execute',
     'admin blobstorage config propose storage-pools', 'admin debug', 'admin database',
-    'admin tablet # execute', 'admin tablet drain', 'admin tablet fill', 'admin node * fill', 'whoami', 'discovery list']) {
+    'admin tablet # execute', 'admin tablet drain', 'admin tablet fill', 'whoami', 'discovery list']) {
     const row = lines.find(line => line.left?.path === command);
     assert.equal(row?.right, null, command);
     assert.equal(row.type, 'removed', command);
@@ -312,6 +312,28 @@ test('Q4 uses red for paths leaving help and neutral for retained legacy paths',
   const comment = ui.app.commentFor(invoke.left, 'before');
   assert.equal(comment.action, 'note', 'no Q4 deprecation of invoke');
   assert.doesNotMatch(comment.reason, /public API.*BSController/);
+});
+
+test('Q4 hides the legacy admin node subtree before removal and keeps client node commands', async () => {
+  const ui = await loadApp();
+  const legacyPaths = ['admin node', 'admin node *', 'admin node * drain', 'admin node * fill'];
+  const { right, lines } = ui.app.trees();
+  for (const command of legacyPaths) {
+    const row = lines.find(line => line.left?.path === command);
+    assert.equal(row?.right, null, command);
+    assert.equal(row.type, 'removed', command);
+  }
+  const comment = mode => {
+    ui.mode(mode);
+    return ui.app.commentFor(ui.app.trees().left.find(node => node.path === 'admin node'), 'before');
+  };
+  assert.equal(comment('near-term').action, 'hide-tree');
+  for (const name of ['get', 'list', 'drain', 'cordon']) {
+    assert.ok(right.some(node => node.path === 'client admin node ' + name), name);
+  }
+  const targetComment = comment('target');
+  assert.equal(targetComment.action, 'remove-tree');
+  assert.match(targetComment.reason, /известных использований не осталось/);
 });
 
 test('Q4 pairs the reference only with common client commands, never with new leaves', async () => {
