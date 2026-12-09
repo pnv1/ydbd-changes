@@ -772,22 +772,6 @@ function setupColumnResizer(handle) {
 
 setupColumnResizer(document.querySelector("#diff-resizer"));
 
-function jumpToCommand(event) {
-  const button = event.target.closest("[data-jump]");
-  if (!button || !currentState) return;
-  const path = button.dataset.jump;
-  collapsedPaths.delete("ydbd");
-  const parts = path.split(" ");
-  for (let i = 1; i <= parts.length; i++) collapsedPaths.delete(parts.slice(0, i).join(" "));
-  if (button.hasAttribute("data-show-help")) expandedComments.add(`${activeMode}:after:${path}`);
-  renderActiveMode();
-  const cell = diffElement.querySelector(`[data-side="after"][data-path="${path}"]`);
-  cell?.scrollIntoView({ block: "start" });
-  cell?.querySelector("button")?.focus({ preventScroll: true });
-}
-quarterControls.addEventListener("click", jumpToCommand);
-targetLegend.addEventListener("click", jumpToCommand);
-
 const offlineData = document.querySelector("#diff-data");
 const embeddedFiles = offlineData ? JSON.parse(offlineData.textContent) : null;
 async function loadJSON(file) {

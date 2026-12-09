@@ -122,9 +122,6 @@ button { font: inherit; }
   font-size: 13px;
 }
 
-.diff-shortcuts { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
-.diff-shortcuts button { padding: 2px 0; background: none; border: 0; color: var(--focus); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-
 .description-toggle {
   display: inline-flex;
   align-items: center;
