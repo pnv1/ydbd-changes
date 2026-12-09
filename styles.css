@@ -107,7 +107,7 @@ button { font: inherit; }
 }
 
 .intro-rule.removed { background: var(--red-bg); }
-.intro-rule.hidden, .intro-rule.temporary { background: var(--orange-bg); }
+.intro-rule.hidden, .intro-rule.relocated { background: var(--orange-bg); }
 .intro-rule.deprecated { background: var(--yellow-bg); }
 .intro-rule.added { background: var(--green-bg); }
 .intro-rule.neutral { background: var(--surface-alt); }
@@ -269,7 +269,7 @@ button { font: inherit; }
   min-height: 31px;
 }
 
-.diff-row:not(.inline-comment-row):hover .diff-cell:not(.empty, .removed, .hidden, .added, .deprecated, .reference, .modified, .temporary) {
+.diff-row:not(.inline-comment-row):hover .diff-cell:not(.empty, .removed, .hidden, .added, .deprecated, .reference, .modified, .temporary, .relocated) {
   background: color-mix(in srgb, var(--surface-alt) 38%, var(--surface));
 }
 
@@ -288,7 +288,7 @@ button { font: inherit; }
 
 .diff-cell.empty { background: color-mix(in srgb, var(--surface-alt) 55%, transparent); }
 .diff-cell.removed { background: var(--red-bg); }
-.diff-cell.hidden, .diff-cell.temporary { background: var(--orange-bg); }
+.diff-cell.hidden, .diff-cell.temporary, .diff-cell.relocated { background: var(--orange-bg); }
 .diff-cell.added { background: var(--green-bg); }
 .diff-cell.deprecated { background: var(--yellow-bg); }
 .diff-cell.modified { background: var(--blue-bg); }
@@ -315,7 +315,7 @@ button { font: inherit; }
 }
 
 .removed .marker { color: var(--red-line); background: color-mix(in srgb, var(--red-bg) 65%, var(--surface-alt)); }
-.hidden .marker, .temporary .marker { color: var(--orange-line); background: color-mix(in srgb, var(--orange-bg) 65%, var(--surface-alt)); }
+.hidden .marker, .temporary .marker, .relocated .marker { color: var(--orange-line); background: color-mix(in srgb, var(--orange-bg) 65%, var(--surface-alt)); }
 .added .marker { color: var(--green-line); background: color-mix(in srgb, var(--green-bg) 65%, var(--surface-alt)); }
 .modified .marker { color: var(--blue-line); background: color-mix(in srgb, var(--blue-bg) 65%, var(--surface-alt)); }
 .deprecated .marker { color: var(--yellow-line); background: color-mix(in srgb, var(--yellow-bg) 65%, var(--surface-alt)); }
@@ -489,7 +489,7 @@ button { font: inherit; }
 .comment-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; }
 .comment-button[aria-expanded="true"] { color: var(--focus); background: color-mix(in srgb, var(--focus) 12%, transparent); }
 .removed .comment-button { color: var(--red-line); }
-.hidden .comment-button, .temporary .comment-button { color: var(--orange-line); }
+.hidden .comment-button, .temporary .comment-button, .relocated .comment-button { color: var(--orange-line); }
 .deprecated .comment-button { color: var(--yellow-line); }
 .added .comment-button { color: var(--green-line); }
 
@@ -532,11 +532,27 @@ button { font: inherit; }
 }
 
 .inline-comment.tone-removed { --comment-bg: var(--red-bg); --comment-line: var(--red-line); }
-.inline-comment.tone-hidden, .inline-comment.tone-temporary { --comment-bg: var(--orange-bg); --comment-line: var(--orange-line); }
+.inline-comment.tone-hidden, .inline-comment.tone-temporary, .inline-comment.tone-relocated { --comment-bg: var(--orange-bg); --comment-line: var(--orange-line); }
 .inline-comment.tone-deprecated { --comment-bg: var(--yellow-bg); --comment-line: var(--yellow-line); }
 .inline-comment.tone-added { --comment-bg: var(--green-bg); --comment-line: var(--green-line); }
 .inline-comment.tone-modified { --comment-bg: var(--blue-bg); --comment-line: var(--blue-line); }
 .inline-comment.tone-neutral .inline-comment-status { color: var(--muted); }
+
+.inline-comment-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inline-comment-ticket {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11px;
+  text-underline-offset: 2px;
+}
+
+.inline-comment-ticket:hover, .inline-comment-ticket:focus-visible { color: var(--focus); }
 
 .inline-comment-status {
   color: var(--comment-line);
@@ -568,6 +584,11 @@ button { font: inherit; }
 .command-help h4 { margin: 9px 0 3px; font-size: 12px; }
 .command-help pre { margin: 3px 0; padding: 5px 8px; border-radius: 4px; background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; }
 .command-help ul { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.help-example + .help-example { margin-top: 8px; }
+.help-output, .help-file figcaption { color: var(--muted); font-size: 11px; }
+.help-output pre, .help-file pre { color: var(--ink); font-size: 12px; }
+.help-file, .help-input-note { margin: 4px 0; }
+.help-input-note { font-size: 12px; }
 .help-back { display: inline-block; margin-top: 9px; color: var(--focus); }
 
 @keyframes reveal-comment {

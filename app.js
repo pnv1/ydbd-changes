@@ -10,6 +10,7 @@ let proposal;
 let currentState;
 let commandNotes = {};
 let commandHelp = {};
+let trackerLinks = {};
 let clientComparison;
 let activeMode = "target";
 const proposals = new Map();
@@ -122,9 +123,9 @@ function hasVisibleTarget(node) {
   return node.synthetic || node.children.some(hasVisibleTarget);
 }
 
-function markTemporarySubtree(node) {
-  node.temporary = true;
-  node.children.forEach(markTemporarySubtree);
+function markSubtree(node, flag) {
+  node[flag] = true;
+  node.children.forEach(child => markSubtree(child, flag));
 }
 
 function buildTargetTree(currentTree, embeddedClient) {
@@ -158,7 +159,8 @@ function buildTargetTree(currentTree, embeddedClient) {
     if (metadata.aliases !== undefined) node.aliases = metadata.aliases;
     if (metadata.subtreeSummary !== undefined) node.subtreeSummary = metadata.subtreeSummary;
     if (metadata.runnable) node.runnable = true;
-    if (metadata.temporary) markTemporarySubtree(node);
+    if (metadata.temporary) markSubtree(node, "temporary");
+    if (metadata.relocatedChildren) node.children.forEach(child => markSubtree(child, "relocated"));
     if (metadata.childOrder) {
       const order = new Map(metadata.childOrder.map((name, index) => [name, index]));
       node.children.sort((left, right) =>
@@ -368,6 +370,7 @@ function commentFor(node, side) {
   return {
     ...(node.change || { action: "note" }),
     temporary: node.temporary,
+    relocated: node.relocated,
     // A branch-level replacement is not necessarily a replacement for a leaf
     // (e.g. creating a lock cannot replace manual approval of an old request).
     replacement: ownChange || !context ? node.change?.replacement : undefined,
@@ -393,6 +396,18 @@ function renderCommentLinks(links) {
   return items.length ? `<ul class="inline-comment-links">${items.join("")}</ul>` : "";
 }
 
+function renderTrackerLink(path) {
+  const rawUrl = trackerLinks[path];
+  if (typeof rawUrl !== "string") return "";
+  try {
+    const url = new URL(rawUrl);
+    if (url.protocol !== "https:" || url.username || url.password) return "";
+    return `<a class="inline-comment-ticket" href="${escapeHtml(url.href)}" target="_blank" rel="noopener noreferrer">Тикет</a>`;
+  } catch {
+    return "";
+  }
+}
+
 function commentKey(node, side) {
   return `${activeMode}:${side}:${node.path}`;
 }
@@ -412,17 +427,33 @@ function renderHelp(help) {
   const examples = (label, lines) => lines?.length
     ? `<h4>${label}</h4>${lines.map(line => `<pre><code>${escapeHtml(line)}</code></pre>`).join("")}` : "";
   const options = [...(help.options || []), ...(target ? help.targetOptions || [] : [])];
+  const results = new Map([...(help.results || []), ...(target ? help.targetResults || [] : [])]
+    .map(example => [example.command, example]));
+  const commands = [...new Set([...(help.examples || []), ...(target ? help.targetExamples || [] : []), ...results.keys()])];
+  const exampleOutput = (label, output) => output
+    ? `<div class="help-output"><span>${label}</span><pre><code>${escapeHtml(output)}</code></pre></div>` : "";
+  const commandExamples = commands.map(command => {
+    const example = results.get(command);
+    const stdout = exampleOutput("stdout", example?.stdout);
+    const stderr = exampleOutput("stderr", example?.stderr);
+    return `<div class="help-example"><pre><code>${escapeHtml(command)}</code></pre>${stdout}${stderr}</div>`;
+  }).join("");
+  const input = (help.files || []).map(file =>
+    `<figure class="help-file"><figcaption><code>${escapeHtml(file.name)}</code></figcaption><pre><code>${escapeHtml(file.contents)}</code></pre></figure>`
+  ).join("");
   return `<section class="command-help" aria-label="Предлагаемая справка">
     ${examples("Вызов", [target && help.targetUsage || help.usage])}
     ${options.length ? `<h4>Аргументы и опции</h4><ul>${options.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
     ${examples("Было", help.before)}
-    ${examples(help.before?.length ? "Предлагается" : "Примеры", [...help.examples, ...(target ? help.targetExamples || [] : [])])}
+    ${commands.length ? `<h4>${help.before?.length ? "Предлагается" : "Примеры"}${[...results.values()].some(example => example.stdout || example.stderr) ? " · пример вывода" : ""}</h4>${commandExamples}` : ""}
+    ${input || help.inputNote ? `<h4>Входные файлы</h4>${help.inputNote ? `<p class="help-input-note">${escapeHtml(help.inputNote)}</p>` : ""}${input}` : ""}
     <a class="help-back" href="#horizon-label">↑ К выбору примера</a>
   </section>`;
 }
 
 function commentPresentation(comment, side) {
   if (side === "after" && comment.temporary) return { tone: "temporary", status: "Временное зеркало" };
+  if (side === "after" && comment.relocated) return { tone: "relocated", status: "Переносим на новый путь" };
   if (comment.action === "add") return { tone: "added", status: "Новый путь" };
   if (comment.action === "embed") return { tone: "neutral", status: "Встроенный клиент" };
   if (comment.action === "modify") return { tone: "modified", status: "Изменение команды" };
@@ -432,7 +463,7 @@ function commentPresentation(comment, side) {
   if (activeMode === "near-term" && ["deprecate", "deprecate-tree", "question"].includes(comment.action)) {
     return { tone: "neutral", status: "Оставляем в справке" };
   }
-  if (comment.action === "move") return { tone: side === "after" ? "added" : "hidden", status: side === "after" ? "Новый путь" : "Скрываем старый путь" };
+  if (comment.action === "move") return { tone: side === "after" ? "added" : "hidden", status: side === "after" ? "Новый путь" : "Переносим на новый путь" };
   if (comment.action === "hide" || comment.action === "hide-tree") return { tone: "hidden", status: "Скрываем" };
   if (comment.action === "remove" || comment.action === "remove-tree") return { tone: "removed", status: "Удаляем" };
   if (comment.action === "note") return { tone: "neutral", status: "Комментарий" };
@@ -447,6 +478,9 @@ function renderInlineCommentCell(node, side) {
 
   const { tone, status } = commentPresentation(comment, side);
   const path = comment.action === "move" ? `${node.sourcePath} → ${node.path}` : node.path;
+  const badge = `<span class="inline-comment-status">${status}</span>`;
+  const ticket = side === "after" ? renderTrackerLink(node.path) : "";
+  const header = ticket ? `<div class="inline-comment-header">${badge}${ticket}</div>` : badge;
   const context = comment.context
     ? `<p class="inline-comment-context">${formatComment(comment.context)}</p>`
     : "";
@@ -463,7 +497,7 @@ function renderInlineCommentCell(node, side) {
   return `
     <div class="diff-cell inline-comment-cell">
       <article class="inline-comment tone-${tone}">
-        <span class="inline-comment-status">${status}</span>
+        ${header}
         <h3 class="inline-comment-path">${escapeHtml(path)}</h3>
         ${context}
         ${renderCommentLinks(comment.links)}
@@ -509,9 +543,10 @@ function renderCell(node, type, side, ghostDepths = []) {
 
   const hiddenReference = node.reference && node.change?.action === "hide-tree";
   const cellType = hiddenReference ? "reference removed" : node.reference ? "reference" :
-    node.temporary ? "temporary" : type === "same" ? "" : type;
+    node.temporary ? "temporary" : node.relocated ? "relocated" : type === "same" ? "" : type;
   const marker = hiddenReference || cellType === "removed" || cellType === "hidden" ? "−" :
-    ["added", "temporary"].includes(cellType) ? "+" : ["modified", "deprecated"].includes(cellType) ? "~" : "";
+    cellType === "added" ? "+" : ["temporary", "relocated"].includes(cellType) ? "→" :
+      ["modified", "deprecated"].includes(cellType) ? "~" : "";
   const aliases = node.aliases?.length ? `<span class="aliases">(${escapeHtml(node.aliases.join(", "))})</span>` : "";
   // A shared external tree is not a leaf command. Keep this qualification
   // visible even when optional descriptions are switched off.
@@ -767,14 +802,15 @@ async function loadJSON(file) {
 }
 
 Promise.all(["current-state.json", "proposed-state.json", "target-state.json",
-  "command-notes.json", "client-current.json", "client-plan.json", "command-help.json"].map(loadJSON)
-).then(([current, nearTermProposal, targetProposal, notes, snapshot, plan, help]) => {
+  "command-notes.json", "client-current.json", "client-plan.json", "command-help.json", "tracker-links.json"].map(loadJSON)
+).then(([current, nearTermProposal, targetProposal, notes, snapshot, plan, help, links]) => {
   proposals.set("near-term", nearTermProposal);
   proposals.set("target", targetProposal);
   clientComparison = prepareClient(snapshot, plan);
   currentState = current;
   commandNotes = notes.notes;
   commandHelp = help;
+  trackerLinks = links;
   renderActiveMode();
 }).catch(error => {
   diffElement.innerHTML = `<p class="loading">Не удалось загрузить ${escapeHtml(error.message)}.</p>`;

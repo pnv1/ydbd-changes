@@ -1,4 +1,24 @@
 {
+  "tools config validate": {
+    "usage": "ydbd tools config validate --current PATH --candidate PATH",
+    "options": [
+      "--current PATH — текущий серверный YAML.",
+      "--candidate PATH — предлагаемый серверный YAML."
+    ],
+    "examples": [
+      "ydbd tools config validate --current current.yaml --candidate candidate.yaml"
+    ],
+    "before": [
+      "ydbd config validate --current current.yaml --candidate candidate.yaml"
+    ],
+    "results": [
+      {
+        "command": "ydbd tools config validate --current current.yaml --candidate candidate.yaml",
+        "stderr": "OK"
+      }
+    ],
+    "inputNote": "Формат не меняется: оба файла — полные YAML-конфиги сервера, как у ydbd config validate."
+  },
   "client version": {
     "usage": "ydbd client version",
     "examples": [
@@ -15,6 +35,12 @@
     ],
     "before": [
       "ydbd discovery list -d /Root"
+    ],
+    "results": [
+      {
+        "command": "ydb -d /Root discovery list --show-discovery-location",
+        "stdout": "Discovery location: [1]\ngrpc://localhost:32136 [1] #table_service #discovery"
+      }
     ]
   },
   "client scheme cp": {
@@ -30,6 +56,13 @@
     ],
     "before": [
       "ydbd db schema table copy --src /Root/orders --dst /Root/orders-copy"
+    ],
+    "results": [
+      {
+        "command": "ydb scheme cp -r --best-effort sales sales-copy",
+        "stdout": "Copied: sales/orders -> sales-copy/orders",
+        "stderr": "Skipped: sales/events (topic is not supported)"
+      }
     ]
   },
   "client scheme rm": {
@@ -55,6 +88,12 @@
     ],
     "before": [
       "ydbd db schema chown alice /Root/sales -R"
+    ],
+    "results": [
+      {
+        "command": "ydb -v scheme permissions chown /Root/sales alice --recursive",
+        "stdout": "/Root/sales\n/Root/sales/orders"
+      }
     ]
   },
   "client scheme ls": {
@@ -71,6 +110,18 @@
     ],
     "targetExamples": [
       "ydb scheme ls /local/rfc_demo --show-id"
+    ],
+    "results": [
+      {
+        "command": "ydb scheme ls /local/rfc_demo",
+        "stdout": "events  orders"
+      }
+    ],
+    "targetResults": [
+      {
+        "command": "ydb scheme ls /local/rfc_demo --show-id",
+        "stdout": "events [72057594046678944:47]\norders [72057594046678944:43]"
+      }
     ]
   },
   "client scheme describe": {
@@ -90,6 +141,12 @@
       "ydb scheme describe /local/rfc_demo/orders --show-id",
       "ydb scheme describe --id 72057594046678944:43",
       "ydb scheme describe --id '[72057594046678944:43]'"
+    ],
+    "targetResults": [
+      {
+        "command": "ydb scheme describe --id 72057594046678944:43",
+        "stdout": "<table> /local/rfc_demo/orders\nID: [72057594046678944:43]\n\nName       Type     Key\norder_id   Uint64   K0\namount     Uint64"
+      }
     ]
   },
   "client scheme user-attributes list": {
@@ -99,12 +156,24 @@
     ],
     "before": [
       "ydbd db schema attribute get /Root/sales"
+    ],
+    "results": [
+      {
+        "command": "ydb scheme user-attributes list /Root/sales",
+        "stdout": "team=payments"
+      }
     ]
   },
   "client scheme user-attributes get": {
     "usage": "ydb scheme user-attributes get PATH KEY",
     "examples": [
       "ydb scheme user-attributes get /Root/sales team"
+    ],
+    "results": [
+      {
+        "command": "ydb scheme user-attributes get /Root/sales team",
+        "stdout": "payments"
+      }
     ]
   },
   "client scheme user-attributes set": {
@@ -139,6 +208,13 @@
     ],
     "before": [
       "ydbd db schema execute schema-script.pb.txt --txid"
+    ],
+    "inputNote": "Формат не меняется: тот же текстовый TModifyScript, что для ydbd db schema execute.",
+    "results": [
+      {
+        "command": "ydbd tools scheme execute schema-script.pb.txt --txid",
+        "stdout": "TxId: 12345"
+      }
     ]
   },
   "client admin database list": {
@@ -152,6 +228,12 @@
     ],
     "before": [
       "ydbd admin database list"
+    ],
+    "results": [
+      {
+        "command": "ydb -p prod-root admin database list",
+        "stdout": "Databases:\n  /Root/orders\n  /Root/reports"
+      }
     ]
   },
   "client admin database options": {
@@ -165,6 +247,12 @@
     ],
     "before": [
       "ydbd admin database options"
+    ],
+    "results": [
+      {
+        "command": "ydb -p prod-root admin database options --format json",
+        "stdout": "{\n  \"storage_units\": [{\"kind\": \"ssd\"}, {\"kind\": \"hdd\"}],\n  \"availability_zones\": [{\"name\": \"zone-a\"}],\n  \"computational_units\": [\n    {\"kind\": \"compute\", \"allowed_availability_zones\": [\"zone-a\"]}\n  ]\n}"
+      }
     ]
   },
   "client admin database status": {
@@ -178,6 +266,12 @@
     ],
     "before": [
       "ydbd admin database /Root/orders status"
+    ],
+    "results": [
+      {
+        "command": "ydb -p orders admin database status --format json",
+        "stdout": "{\n  \"path\": \"/Root/orders\",\n  \"state\": \"RUNNING\",\n  \"generation\": \"7\",\n  \"required_resources\": {\"storage_units\": [{\"unit_kind\": \"ssd\", \"count\": \"5\"}]},\n  \"allocated_resources\": {\"storage_units\": [{\"unit_kind\": \"ssd\", \"count\": \"5\"}]},\n  \"database_quotas\": {\n    \"data_size_hard_quota\": \"107374182400\",\n    \"data_size_soft_quota\": \"96636764160\"\n  }\n}"
+      }
     ]
   },
   "client admin database create": {
@@ -201,7 +295,19 @@
     ],
     "before": [
       "ydbd admin database /Root/orders create ssd:5"
-    ]
+    ],
+    "results": [
+      {
+        "command": "ydb -p prod-root admin database create --database-path /Root/orders --file create.yaml"
+      }
+    ],
+    "files": [
+      {
+        "name": "create.yaml",
+        "contents": "resources:\n  storage_units:\n    - unit_kind: ssd\n      count: 5"
+      }
+    ],
+    "inputNote": "YAML заменяет опции создания: этот файл эквивалентен --storage-units ssd:5. Путь к БД задаётся отдельно через --database-path."
   },
   "client admin database alter": {
     "usage": "ydb admin database alter [--database-path PATH] (опции изменения | --file FILE)",
@@ -225,7 +331,19 @@
     ],
     "before": [
       "ydbd admin database /Root/orders pools add ssd:2"
-    ]
+    ],
+    "results": [
+      {
+        "command": "ydb -p orders admin database alter --file alter.yaml"
+      }
+    ],
+    "files": [
+      {
+        "name": "alter.yaml",
+        "contents": "storage_units_to_add:\n  - unit_kind: ssd\n    count: 1\ndatabase_quotas:\n  data_size_hard_quota: 107374182400"
+      }
+    ],
+    "inputNote": "Один запрос добавляет группу SSD и меняет верхний порог квоты. Неуказанный нижний порог сохраняется. Профиль orders задаёт целевую БД."
   },
   "client admin database remove": {
     "usage": "ydb admin database remove --database-path PATH",
@@ -319,6 +437,16 @@
     ],
     "before": [
       "ydbd admin database /Root/orders status"
+    ],
+    "results": [
+      {
+        "command": "ydb -p orders admin database quotas get",
+        "stdout": "Data size hard quota (bytes): 107374182400\nData size soft quota (bytes): 96636764160"
+      },
+      {
+        "command": "ydb -p orders admin database quotas get --name data-size-hard-quota",
+        "stdout": "107374182400"
+      }
     ]
   },
   "client admin database quotas set": {
@@ -349,6 +477,12 @@
     ],
     "before": [
       "ydbd admin node host-a"
+    ],
+    "results": [
+      {
+        "command": "ydb admin node list --host host-a",
+        "stdout": "NODE ID  HOST    PORT  STATE\n42       host-a  2135  UP"
+      }
     ]
   },
   "client admin node get": {
@@ -361,6 +495,12 @@
     ],
     "before": [
       "ydbd admin node 42"
+    ],
+    "results": [
+      {
+        "command": "ydb admin node get 42",
+        "stdout": "NODE ID  HOST    PORT  STATE\n42       host-a  2135  UP"
+      }
     ]
   },
   "client admin node drain": {
@@ -377,6 +517,13 @@
     "before": [
       "ydbd admin node 42 drain",
       "ydbd admin tablet drain 42"
+    ],
+    "results": [
+      {
+        "command": "ydb -p prod admin node drain --host host-a --task-id maint-42 --wait",
+        "stdout": "maint-42",
+        "stderr": "To allow tablet placement on node 42 again, run: ydb -p prod admin cluster maintenance drop maint-42"
+      }
     ]
   },
   "client admin node cordon": {
@@ -386,6 +533,13 @@
     ],
     "examples": [
       "ydb admin node cordon 42 --task-id maint-42"
+    ],
+    "results": [
+      {
+        "command": "ydb admin node cordon 42 --task-id maint-42",
+        "stdout": "maint-42",
+        "stderr": "To allow tablet placement on node 42 again, run: ydb admin cluster maintenance drop maint-42"
+      }
     ]
   },
   "client admin tablet restart": {
@@ -409,7 +563,8 @@
     ],
     "before": [
       "ydbd admin tablet 123 execute repair.mkql --dry-run"
-    ]
+    ],
+    "inputNote": "Формат не меняется: тот же текст программы MiniKQL, что для старого ydbd admin tablet ID execute. В новом CLI его можно передать явно через --program или прочитать из файла через --file."
   },
   "client admin tablet scheme-tx": {
     "usage": "ydb admin tablet scheme-tx TABLET_ID (--changes JSON | --file PATH) [--dry-run] [--print-schema]",
@@ -424,7 +579,8 @@
     ],
     "before": [
       "ydbd admin tablet 123 scheme-tx \"$(cat changes.json)\" --dry-run --print-schema"
-    ]
+    ],
+    "inputNote": "Формат не меняется: тот же JSON, который раньше передавали позиционным аргументом в ydbd admin tablet ID scheme-tx. В новом CLI его можно передать через --changes или прочитать из файла через --file."
   },
   "client admin cluster reassign-tablets": {
     "usage": "ydb admin cluster reassign-tablets [--storage-pool NAME] [--group-id ID] [опции]",
@@ -477,6 +633,12 @@
     ],
     "targetExamples": [
       "ydb admin cluster maintenance lock host host-01 --duration 1h --evict-vdisks --wait"
+    ],
+    "results": [
+      {
+        "command": "ydb admin cluster maintenance lock host host-01 --duration 1h --wait --wait-timeout 10m",
+        "stdout": "Task: maint-host-01\nACTION ID  ACTION  TARGET        STATE\nperm-21    lock    host host-01  PERFORMED"
+      }
     ]
   },
   "client admin cluster maintenance lock node": {
@@ -493,6 +655,12 @@
     ],
     "before": [
       "ydbd cms request restart host --user ops --duration 30 --schedule --allow-partial 42 57"
+    ],
+    "results": [
+      {
+        "command": "ydb admin cluster maintenance lock node 42 57 --duration 30m --independent",
+        "stdout": "Task: maint-nodes-42-57\nACTION ID  ACTION  TARGET   STATE\nperm-22    lock    node 42  PERFORMED\n-          lock    node 57  PENDING"
+      }
     ]
   },
   "client admin cluster maintenance lock pdisk": {
@@ -510,6 +678,12 @@
     ],
     "before": [
       "ydbd cms request replace device --user ops --host host-01 --duration 60 --schedule --allow-partial /dev/disk/by-id/wwn-A /dev/disk/by-id/wwn-B"
+    ],
+    "results": [
+      {
+        "command": "ydb admin cluster maintenance lock pdisk --host host-01 --duration 1h --independent --task-id replace-disks-host-01 /dev/disk/by-id/wwn-A /dev/disk/by-id/wwn-B",
+        "stdout": "Task: replace-disks-host-01\nACTION ID  ACTION  TARGET                        STATE\nperm-17    lock    host-01:/dev/disk/by-id/wwn-A  PERFORMED\n-          lock    host-01:/dev/disk/by-id/wwn-B  PENDING"
+      }
     ]
   },
   "client admin cluster maintenance list": {
@@ -519,6 +693,12 @@
     ],
     "before": [
       "ydbd cms request list --user ops"
+    ],
+    "results": [
+      {
+        "command": "ydb admin cluster maintenance list",
+        "stdout": "replace-disks-host-01\nmaint-nodes-42-57"
+      }
     ]
   },
   "client admin cluster maintenance get": {
@@ -531,6 +711,12 @@
     ],
     "before": [
       "ydbd cms request get --user ops REQUEST_ID"
+    ],
+    "results": [
+      {
+        "command": "ydb admin cluster maintenance get replace-disks-host-01",
+        "stdout": "Task: replace-disks-host-01\nACTION ID  ACTION  TARGET                        STATE\nperm-17    lock    host-01:/dev/disk/by-id/wwn-A  PERFORMED\n-          lock    host-01:/dev/disk/by-id/wwn-B  PENDING"
+      }
     ]
   },
   "client admin cluster maintenance refresh": {
@@ -543,6 +729,12 @@
     ],
     "before": [
       "ydbd cms request check --user ops REQUEST_ID"
+    ],
+    "results": [
+      {
+        "command": "ydb admin cluster maintenance refresh replace-disks-host-01",
+        "stdout": "Task: replace-disks-host-01\nACTION ID  ACTION  TARGET                        STATE\nperm-18    lock    host-01:/dev/disk/by-id/wwn-B  PERFORMED"
+      }
     ]
   },
   "client admin cluster maintenance complete": {

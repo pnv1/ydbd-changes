@@ -7,7 +7,7 @@
   "principle": "Новые клиентские команды добавляются в общий YDB CLI, а не в старые сетевые ветки ydbd. До отключения старого пути проверяем доступность полноценной замены; скрытие из справки само по себе не отключает команду.",
   "rootOrder": ["server", "client", "tools"],
   "targetNodes": {
-    "tools": { "description": "Work with local server resources and internal APIs", "childOrder": ["admin", "config", "disk", "scheme"] },
+    "tools": { "description": "Work with local server resources and internal APIs", "childOrder": ["admin", "config", "disk", "scheme"], "relocatedChildren": true },
     "tools admin": { "temporary": true, "subtreeSummary": "временное зеркало" },
     "tools admin bs": { "aliases": ["blobstorage"], "description": "Blob Storage management" },
     "tools disk": { "description": "Local PDisk operations", "childOrder": ["info", "format", "obliterate"] },

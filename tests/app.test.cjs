@@ -414,7 +414,7 @@ test('Q4 uses red for old paths leaving help and keeps server unchanged', async 
   assert.match(ui.app.commentFor(ls.left, 'before').reason, /stderr.*Warning: 'ydbd db schema ls' is deprecated\. Use 'ydbd client scheme ls \/Root\/app' instead\./);
 });
 
-test('Q4 has only the required tools and colors only the temporary admin mirror orange', async () => {
+test('Q4 makes tools green and all its descendants orange', async () => {
   const ui = await loadApp();
   const { right } = ui.app.trees();
   const find = path => right.find(node => node.path === path);
@@ -428,12 +428,18 @@ test('Q4 has only the required tools and colors only the temporary admin mirror 
   ]);
   assert.equal(find('tools admin bs config invoke').sourcePath, 'admin blobstorage config invoke');
   assert.match(ui.diff.innerHTML, /class="diff-cell temporary" data-side="after" data-path="tools admin bs config invoke"/);
-  assert.match(ui.diff.innerHTML, /class="diff-cell added" data-side="after" data-path="tools disk"/);
+  assert.match(ui.diff.innerHTML, /class="diff-cell added" data-side="after" data-path="tools"/);
+  for (const node of right.filter(node => node.path.startsWith('tools '))) {
+    assert.ok(node.relocated, node.path);
+    assert.ok(ui.diff.innerHTML.includes(`class="diff-cell ${node.temporary ? 'temporary' : 'relocated'}" data-side="after" data-path="${node.path}"`), node.path);
+  }
   assert.equal(ui.app.commentPresentation(ui.app.commentFor(find('tools admin'), 'after'), 'after').status, 'Временное зеркало');
   for (const path of ['tools config validate', 'tools disk info', 'tools disk format', 'tools disk obliterate', 'tools scheme execute']) {
     assert.equal(find(path)?.temporary, undefined, path);
     assert.ok(find(path), path);
   }
+  ui.mode('target');
+  assert.match(ui.diff.innerHTML, /class="diff-cell added" data-side="after" data-path="tools disk"/);
 });
 
 test('Q4 hides the legacy admin node subtree before removal and keeps client node commands', async () => {
@@ -533,7 +539,9 @@ test('every proposed command leaf has reachable, escaped help with usage and exa
   const reached = new Set();
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
-    for (const n of ui.app.trees().right.filter(n => !n.children.length && ['add', 'modify'].includes(n.change?.action))) {
+    for (const n of ui.app.trees().right.filter(n =>
+      !n.children.length && (['add', 'modify'].includes(n.change?.action) ||
+        (n.change?.action === 'move' && Object.hasOwn(catalog, n.path))))) {
       const help = ui.app.commentFor(n, 'after')?.help;
       assert.ok(help?.usage && help.examples.length, mode + ': ' + n.path);
       reached.add(n.path);
@@ -542,10 +550,30 @@ test('every proposed command leaf has reachable, escaped help with usage and exa
   assert.deepEqual([...reached].sort(), Object.keys(catalog).sort());
   const key = 'client scheme cp';
   catalog[key].before = ['<img onerror=alert(1)>'];
+  catalog[key].results = [{ command: 'ydb scheme cp orders orders-copy', stdout: '<svg onload=alert(1)>' }];
+  catalog[key].files = [{ name: 'copy-example.yaml', contents: '<img src=x>' }];
   const unsafe = await loadApp({ dataOverrides: { 'command-help.json': catalog } });
   unsafe.click('comment', 'near-term:after:' + key);
   assert.match(unsafe.diff.innerHTML, /&lt;img onerror=alert\(1\)&gt;/);
-  assert.doesNotMatch(unsafe.diff.innerHTML, /<img/);
+  assert.match(unsafe.diff.innerHTML, /&lt;svg onload=alert\(1\)&gt;/);
+  assert.match(unsafe.diff.innerHTML, /&lt;img src=x&gt;/);
+  assert.doesNotMatch(unsafe.diff.innerHTML, /<img|<svg/);
+});
+
+test('cards show example outputs, YAML, and unchanged input formats', async () => {
+  const ui = await loadApp();
+  for (const [command, contents] of [
+    ['client admin database create', /create\.yaml[\s\S]*resources:[\s\S]*unit_kind: ssd/],
+    ['client admin database alter', /alter\.yaml[\s\S]*storage_units_to_add:[\s\S]*database_quotas:/],
+    ['client admin database quotas get', /<span>stdout<\/span><pre><code>107374182400<\/code>/],
+    ['client admin node drain', /<span>stderr<\/span><pre><code>To allow tablet placement[\s\S]*maintenance drop maint-42/],
+    ['client admin tablet execute', /Формат не меняется: тот же текст программы MiniKQL/],
+    ['tools config validate', /<span>stderr<\/span><pre><code>OK<\/code>/]
+  ]) {
+    ui.click('comment', 'near-term:after:' + command);
+    assert.match(ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0], contents, command);
+    ui.click('comment', 'near-term:after:' + command);
+  }
 });
 
 test('Q4 lock help never advertises target-only switches or generic YAML creation', async () => {
@@ -818,6 +846,23 @@ test('comment text/link labels are escaped and unsafe protocols never become lin
   assert.match(ui.diff.innerHTML, /href="https:\/\/example\.com\/\?a=1&amp;b=2"/);
   assert.match(ui.diff.innerHTML, /href="http:\/\/example\.com\/"/);
   assert.doesNotMatch(ui.diff.innerHTML, /<img|<svg|bad-js|bad-data|bad-file|bad-relative|bad-obfuscated/);
+});
+
+test('tracker links appear only in the opened card for that command', async () => {
+  const command = 'client scheme cp';
+  const ui = await loadApp();
+  assert.ok(ui.requests.some(request => request.file === 'tracker-links.json'));
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    const comment = mode + ':after:' + command;
+    assert.doesNotMatch(ui.diff.innerHTML, /inline-comment-ticket/);
+    ui.click('comment', comment);
+    assert.match(ui.diff.innerHTML, /inline-comment-header">.*href="https:\/\/st\.yandex-team\.ru\/YDBAPPTEAM-2293" target="_blank" rel="noopener noreferrer">Тикет<\/a>/);
+    ui.click('comment', comment);
+  }
+  const unsafe = await loadApp({ dataOverrides: { 'tracker-links.json': { [command]: 'javascript:alert(1)' } } });
+  unsafe.click('comment', 'near-term:after:' + command);
+  assert.doesNotMatch(unsafe.diff.innerHTML, /inline-comment-ticket|javascript:alert/);
 });
 
 test('missing notes file displays a loading error instead of an incomplete comparison', async () => {
