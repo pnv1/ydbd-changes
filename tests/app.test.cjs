@@ -518,7 +518,7 @@ test('database storage goes through alter; the old pools add stays on the left',
 
 test('reference block covers the left client, its gaps and comments, but not native commands', async () => {
   const ui = await loadApp();
-  const rowFor = path => ui.diff.innerHTML.split('<div class="diff-row')
+  const rowFor = path => ui.diff.innerHTML.split(/<div class="diff-(?:row|tail-column)/)
     .find(row => row.includes('data-path="' + path + '"'));
   assert.match(rowFor('client'), /^ client-reference-row">[\s\S]*В текущем ydbd этой ветки нет/);
   assert.match(rowFor('client scheme cp'), /^ client-reference-row">\s*<div class="diff-cell empty"/);
@@ -527,6 +527,28 @@ test('reference block covers the left client, its gaps and comments, but not nat
   assert.match(ui.diff.innerHTML, /class="diff-row inline-comment-row client-reference-row"/);
   ui.mode('target');
   assert.doesNotMatch(ui.diff.innerHTML, /client-reference-row/);
+});
+
+test('the proposed tree starts directly after the aligned block in both horizons', async () => {
+  const ui = await loadApp();
+  for (const [mode, first] of [['near-term', 'tools'], ['target', 'client']]) {
+    ui.mode(mode);
+    const { left, right } = ui.app.trees();
+    const tail = ui.diff.innerHTML.split('<div class="diff-tail">')[1];
+    const [, before, after] = tail.split('<div class="diff-tail-column">');
+    const paths = html => Array.from(html.matchAll(/data-path="([^"]+)"/g), match => match[1]);
+    assert.deepEqual(paths(before), Array.from(left).slice(left.findIndex(node => node.path === 'admin')).map(node => node.path));
+    assert.deepEqual(paths(after), Array.from(right).slice(right.findIndex(node => node.path === first)).map(node => node.path));
+    assert.doesNotMatch(tail, /diff-cell empty/);
+    assert.match(before, /class="diff-cell removed" data-side="before" data-path="admin"/);
+    assert.match(after, /class="diff-cell added" data-side="after" data-path="tools"/);
+
+    ui.click('comment', mode + ':before:admin');
+    const [, leftWithComment, rightWithComment] = ui.diff.innerHTML.split('<div class="diff-tail-column">');
+    assert.match(leftWithComment, /inline-comment tone-removed/);
+    assert.equal(rightWithComment, after);
+    ui.click('comment', mode + ':before:admin');
+  }
 });
 
 test('Q4 expands only affected client branches initially and preserves manual folding', async () => {
@@ -599,7 +621,9 @@ test('comment toggle shows a one-sided card; horizon changes its decision but no
     assert.equal((ui.diff.innerHTML.match(/<article class="inline-comment /g) || []).length, 1);
     assert.match(ui.diff.innerHTML, /change-scheme-limits#actions/);
     assert.match(ui.diff.innerHTML, /rel="noopener noreferrer"/);
-    assert.match(ui.diff.innerHTML, /inline-comment-cell" aria-hidden="true"/);
+    const [, leftColumn, rightColumn] = ui.diff.innerHTML.split('<div class="diff-tail-column">');
+    assert.match(leftColumn, /inline-comment-context/);
+    assert.doesNotMatch(rightColumn, /inline-comment-context/);
     if (previous) {
       assert.equal(comment.context, previous.context);
       assert.notEqual(comment.action, previous.action);

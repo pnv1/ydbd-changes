@@ -589,10 +589,18 @@ function calculateGhostLanes(lines, side) {
 function renderDiff(current) {
   const { before, after } = comparisonTrees(current);
   const lines = lcsDiff(flatten(withRoot(before), false, [], true), flatten(withRoot(after), true, [], true));
-  const leftGhosts = calculateGhostLanes(lines, "left");
-  const rightGhosts = calculateGhostLanes(lines, "right");
+  // Align common commands and the standalone client reference. Beyond them,
+  // render two independent trees so legacy-only rows don't push tools down.
+  const alignedEnd = lines.findLastIndex(line =>
+    (line.left && line.right) ||
+    (activeMode === "near-term" && (line.left?.reference || line.right?.path.startsWith("client ")))
+  ) + 1;
+  const aligned = lines.slice(0, alignedEnd);
+  const tail = lines.slice(alignedEnd);
+  const leftGhosts = calculateGhostLanes(aligned, "left");
+  const rightGhosts = calculateGhostLanes(aligned, "right");
 
-  diffElement.innerHTML = lines.map((line, index) => {
+  diffElement.innerHTML = aligned.map((line, index) => {
     // Include left-side gaps opposite new client commands, but not gaps in the native tree.
     const rowClass = activeMode === "near-term" &&
       (line.left?.reference || (!line.left && line.right?.path.startsWith("client ")))
@@ -603,7 +611,21 @@ function renderDiff(current) {
         ${renderCell(line.right, line.type === "removed" || line.type === "hidden" ? "same" : line.type, "after", rightGhosts[index])}
       </div>`;
     return commandRow + renderInlineCommentRow(line, rowClass);
+  }).join("") + renderDiffTail(tail);
+}
+
+function renderDiffTail(lines) {
+  if (!lines.length) return "";
+  const column = (key, side) => lines.map(line => {
+    const node = line[key];
+    if (!node) return "";
+    const comment = expandedComments.has(commentKey(node, side)) ? renderInlineCommentCell(node, side) : "";
+    return renderCell(node, line.type, side) + comment;
   }).join("");
+  return `<div class="diff-tail">
+    <div class="diff-tail-column">${column("left", "before")}</div>
+    <div class="diff-tail-column">${column("right", "after")}</div>
+  </div>`;
 }
 
 function renderActiveMode() {

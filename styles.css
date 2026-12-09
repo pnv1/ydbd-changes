@@ -231,9 +231,12 @@ button { font: inherit; }
 
 .loading { margin: 0; padding: 24px; color: var(--muted); }
 
-.diff-row {
+.diff-row, .diff-tail {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.diff-row, .diff-tail-column > .diff-cell:not(.inline-comment-cell) {
   min-height: 31px;
 }
 
@@ -250,7 +253,9 @@ button { font: inherit; }
   background: var(--surface);
 }
 
-.diff-cell + .diff-cell { border-left: 1px solid var(--line); }
+.diff-row > .diff-cell + .diff-cell, .diff-tail-column + .diff-tail-column {
+  border-left: 1px solid var(--line);
+}
 
 .diff-cell.empty { background: color-mix(in srgb, var(--surface-alt) 55%, transparent); }
 .diff-cell.removed { background: var(--red-bg); }
