@@ -39,6 +39,7 @@ body {
 button { font: inherit; }
 
 .diff-page {
+  --left-column: 40%;
   width: min(1500px, 100%);
   margin: 0 auto;
   padding: 14px;
@@ -210,16 +211,44 @@ button { font: inherit; }
   position: sticky;
   top: 0;
   z-index: 1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
   border: 1px solid var(--line);
   background: var(--surface-alt);
   color: var(--muted);
   font-weight: 700;
 }
 
-.diff-head div { padding: 8px 38px; }
-.diff-head div + div { border-left: 1px solid var(--line); }
+.diff-head > div { padding: 8px 38px; }
+.diff-head > div + div { border-left: 1px solid var(--line); }
+
+.diff-resizer {
+  position: absolute;
+  inset-block: 0;
+  left: var(--left-column);
+  width: 26px;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.diff-resizer::before {
+  content: "↔";
+  width: 22px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.diff-resizer:hover::before, .diff-resizer:focus-visible::before, .diff-resizer[data-dragging]::before {
+  color: var(--focus);
+  border-color: var(--focus);
+}
+
+.diff-resizer:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 
 .diff {
   overflow: hidden;
@@ -231,9 +260,9 @@ button { font: inherit; }
 
 .loading { margin: 0; padding: 24px; color: var(--muted); }
 
-.diff-row, .diff-tail {
+.diff-head, .diff-row, .diff-tail {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, var(--left-column)) minmax(0, 1fr);
 }
 
 .diff-row, .diff-tail-column > .diff-cell:not(.inline-comment-cell) {

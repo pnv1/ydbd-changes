@@ -685,6 +685,59 @@ descriptionToggle.addEventListener("change", () => {
   diffElement.classList.toggle("hide-descriptions", !descriptionToggle.checked);
 });
 
+function setupColumnResizer(handle) {
+  if (!handle) return;
+  const header = handle.parentElement;
+  const page = header.parentElement;
+  const min = Number(handle.getAttribute("aria-valuemin"));
+  const max = Number(handle.getAttribute("aria-valuemax"));
+  const initial = Number(handle.getAttribute("aria-valuenow"));
+  let leftShare = initial;
+  let drag = null;
+
+  function resize(share) {
+    leftShare = Math.max(min, Math.min(max, Math.round(share)));
+    page.style.setProperty("--left-column", `${leftShare}%`);
+    handle.setAttribute("aria-valuenow", String(leftShare));
+    handle.setAttribute("aria-valuetext", `Слева ${leftShare}%, справа ${100 - leftShare}%`);
+  }
+
+  const pointerPosition = event => event.clientX - header.getBoundingClientRect().left - header.clientLeft;
+  handle.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || drag || !header.clientWidth) return;
+    event.preventDefault();
+    handle.focus({ preventScroll: true });
+    handle.setPointerCapture(event.pointerId);
+    drag = {
+      pointerId: event.pointerId,
+      offset: pointerPosition(event) - header.clientWidth * leftShare / 100
+    };
+    handle.dataset.dragging = "";
+  });
+  handle.addEventListener("pointermove", event => {
+    if (drag?.pointerId !== event.pointerId || !header.clientWidth) return;
+    resize((pointerPosition(event) - drag.offset) * 100 / header.clientWidth);
+  });
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    handle.addEventListener(type, event => {
+      if (drag?.pointerId !== event.pointerId) return;
+      drag = null;
+      delete handle.dataset.dragging;
+    });
+  }
+
+  handle.addEventListener("keydown", event => {
+    const sizes = { ArrowLeft: leftShare - 2, ArrowRight: leftShare + 2, Home: min, End: max };
+    if (!Object.hasOwn(sizes, event.key)) return;
+    event.preventDefault();
+    resize(sizes[event.key]);
+  });
+  handle.addEventListener("dblclick", () => resize(initial));
+  resize(initial);
+}
+
+setupColumnResizer(document.querySelector("#diff-resizer"));
+
 function jumpToCommand(event) {
   const button = event.target.closest("[data-jump]");
   if (!button || !currentState) return;

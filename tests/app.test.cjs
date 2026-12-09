@@ -24,6 +24,7 @@ function element(dataset = {}) {
       contains(name) { return classes.has(name); }
     },
     addEventListener(name, callback) { listeners.set(name, callback); },
+    getAttribute(name) { return this.attributes[name] ?? null; },
     setAttribute(name, value) { this.attributes[name] = value; },
     dispatch(name, event = {}) { listeners.get(name)?.(event); }
   };
@@ -38,6 +39,18 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefault
     ['#target-legend', element()],
     ['#quarter-controls', element()]
   ]);
+  const columnStyles = new Map();
+  const resizer = element();
+  Object.assign(resizer.attributes, { 'aria-valuemin': '25', 'aria-valuemax': '65', 'aria-valuenow': '40' });
+  resizer.parentElement = {
+    clientWidth: 1000,
+    clientLeft: 1,
+    getBoundingClientRect: () => ({ left: 99 }),
+    parentElement: { style: { setProperty: (name, value) => columnStyles.set(name, value) } }
+  };
+  resizer.focus = () => { resizer.focused = true; };
+  resizer.setPointerCapture = id => { resizer.captureId = id; };
+  elements.set('#diff-resizer', resizer);
   const buttons = ['near-term', 'target'].map(proposal => element({ proposal }));
   const requests = [];
   const context = vm.createContext({
@@ -85,6 +98,7 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefault
     app: context.app,
     diff,
     elements,
+    columnStyles,
     requests,
     mode(value) {
       buttons.find(button => button.dataset.proposal === value).dispatch('click');
@@ -139,6 +153,42 @@ test('the demo opens on the target view with client collapsed', async () => {
   assert.equal(client().collapsed, false);
   ui.mode('target');
   assert.equal(client().collapsed, false);
+});
+
+test('the split defaults to 40/60, supports drag and keyboard, and survives a horizon switch', async () => {
+  const ui = await loadApp({ keepDefaults: true });
+  const handle = ui.elements.get('#diff-resizer');
+  const width = () => ui.columnStyles.get('--left-column');
+  const pointer = (type, x, id = 1) => handle.dispatch(type, {
+    clientX: x, button: 0, pointerId: id, preventDefault() {}
+  });
+  const key = key => handle.dispatch('keydown', { key, preventDefault() {} });
+  assert.equal(width(), '40%');
+  pointer('pointerdown', 505);
+  assert.equal(handle.captureId, 1);
+  assert.ok(handle.focused);
+  pointer('pointermove', 405, 2);
+  assert.equal(width(), '40%', 'a different pointer cannot move the splitter');
+  pointer('pointermove', 405);
+  assert.equal(width(), '30%');
+  assert.equal(handle.getAttribute('aria-valuenow'), '30');
+  pointer('pointerup', 405);
+  pointer('pointermove', 200);
+  assert.equal(width(), '30%');
+  ui.mode('near-term');
+  assert.equal(width(), '30%');
+  key('ArrowRight');
+  assert.equal(width(), '32%');
+  key('ArrowLeft');
+  assert.equal(width(), '30%');
+  key('Home');
+  key('ArrowLeft');
+  assert.equal(width(), '25%');
+  key('End');
+  key('ArrowRight');
+  assert.equal(width(), '65%');
+  handle.dispatch('dblclick');
+  assert.equal(width(), '40%');
 });
 
 test('every shared note refers to an original command', async () => {
