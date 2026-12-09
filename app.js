@@ -11,10 +11,10 @@ let currentState;
 let commandNotes = {};
 let commandHelp = {};
 let trackerLinks = {};
-let clientComparison;
+let embeddedClient;
 let activeMode = "target";
 const proposals = new Map();
-const collapsedPaths = new Set(["admin console", "client"]);
+const collapsedPaths = new Set(["before:admin console", "after:client", "after:tools admin console"]);
 const expandedComments = new Set();
 
 function escapeHtml(value = "") {
@@ -181,7 +181,7 @@ function buildTargetTree(currentTree, embeddedClient) {
   return target;
 }
 
-// The standalone snapshot is a reference, never a command in the actual ydbd baseline.
+// The standalone snapshot is only used to build the proposed embedded client.
 function prepareClient(snapshot, plan) {
   const root = {
     name: "client", path: "client", children: markTree(snapshot.commands, "client", false)
@@ -190,15 +190,6 @@ function prepareClient(snapshot, plan) {
   const update = after.children.findIndex(node => node.name === "update");
   if (update >= 0) after.children.splice(update, 1); // only standalone ydb updates itself
 
-  function reference(node) {
-    node.reference = true;
-    node.children.forEach(reference);
-  }
-  reference(root);
-  root.badge = "В текущем ydbd этой ветки нет";
-  root.detail = snapshot.source;
-  const standaloneUpdate = findNode(root.children, "client update");
-  if (standaloneUpdate) standaloneUpdate.badge = "только отдельный ydb";
   after.description = "Run the embedded YDB CLI";
   after.change = { path: "client", action: "embed", reason: "Команды общего клиента можно вызвать как ydb … или как ydbd client …. Профили общие; встроенный клиент обновляется вместе с сервером." };
 
@@ -224,38 +215,25 @@ function prepareClient(snapshot, plan) {
       node = child;
     }
     node.change = { path: node.path, action: change.kind, reason: change.reason, decision: "accepted" };
-    if (change.kind === "hide-tree") {
-      const original = findNode(root.children, node.path);
-      function markHidden(item) {
-        item.change = node.change;
-        item.children.forEach(markHidden);
-      }
-      markHidden(original);
-      original.badge = "Скрываем из --help";
-    }
     node.badge = change.label;
     node.detail = change.detail;
     if (change.aliases) node.aliases = change.aliases;
   }
   function setDefaults(node) {
-    if (node.children.length && !expanded.has(node.path)) collapsedPaths.add(node.path);
-    // Lead each group with its additions; preserve order among the existing
-    // siblings so the two columns continue to align as an ordinary diff.
+    if (node.children.length && !expanded.has(node.path)) collapsedPaths.add(`after:${node.path}`);
+    // Lead each group with its additions, preserving order among existing siblings.
     node.children.sort((a, b) => Number(!!b.newInQuarter) - Number(!!a.newInQuarter));
     node.children.forEach(setDefaults);
   }
   setDefaults(after);
-  return { before: root, after };
+  return after;
 }
 
 function comparisonTrees(current) {
   const before = markTree(current.commands);
-  const after = buildTargetTree(before, activeMode === "target" ? clientComparison?.after : undefined);
+  const after = buildTargetTree(before, activeMode === "target" ? embeddedClient : undefined);
   if (activeMode === "near-term") {
-    // Keep both copies on the same row, immediately after server.
-    for (const [nodes, client] of [[before, clientComparison.before], [after, clientComparison.after]]) {
-      nodes.splice(nodes.findIndex(node => node.name === "server") + 1, 0, client);
-    }
+    after.splice(after.findIndex(node => node.name === "server") + 1, 0, embeddedClient);
   }
   return { before, after };
 }
@@ -264,22 +242,21 @@ function visibleChildren(node, target) {
   return (node.children || []).filter(child => !target || hasVisibleTarget(child));
 }
 
-function flatten(nodes, target, guides = [], root = false, laneKeys = []) {
+function flatten(nodes, target, guides = [], root = false) {
   const result = [];
   const visibleNodes = nodes.filter(node => !target || hasVisibleTarget(node));
 
   visibleNodes.forEach((node, index) => {
     const isLast = index === visibleNodes.length - 1;
     const children = visibleChildren(node, target);
-    const collapseKey = node.sourcePath || node.path;
+    const collapseKey = `${target ? "after" : "before"}:${node.path}`;
     const collapsed = collapsedPaths.has(collapseKey);
     result.push({
       ...node,
       guides,
-      laneKeys,
       isLast,
       isRoot: root,
-      childCount: root ? children.filter(child => !child.reference).length : children.length,
+      childCount: children.length,
       collapsible: children.length > 0,
       collapseKey,
       collapsed
@@ -289,9 +266,7 @@ function flatten(nodes, target, guides = [], root = false, laneKeys = []) {
       result.push(...flatten(
         children,
         target,
-        root ? [] : [...guides, !isLast],
-        false,
-        [...laneKeys, node.path]
+        root ? [] : [...guides, !isLast]
       ));
     }
   });
@@ -309,50 +284,22 @@ function withRoot(nodes) {
   }];
 }
 
-function lcsDiff(left, right) {
-  const rows = Array.from({ length: left.length + 1 }, () => new Uint16Array(right.length + 1));
-
-  for (let i = left.length - 1; i >= 0; i -= 1) {
-    for (let j = right.length - 1; j >= 0; j -= 1) {
-      rows[i][j] = left[i].path === right[j].path
-        ? rows[i + 1][j + 1] + 1
-        : Math.max(rows[i + 1][j], rows[i][j + 1]);
-    }
+function rowType(node, side) {
+  const action = node.change?.action;
+  if (side === "after") {
+    if (action === "modify") return "modified";
+    if (node.synthetic || node.newInQuarter || ["add", "embed", "move"].includes(action)) return "added";
+    return "same";
   }
-
-  const diff = [];
-  let i = 0;
-  let j = 0;
-  while (i < left.length || j < right.length) {
-    if (i < left.length && j < right.length && left[i].path === right[j].path) {
-      const action = left[i].change?.action;
-      const type = right[j].change?.action === "modify" ? "modified"
-        : activeMode !== "near-term" && (action === "deprecate" || action === "deprecate-tree" || action === "question")
-        ? "deprecated"
-        : "same";
-      diff.push({ left: left[i], right: right[j], type });
-      i += 1;
-      j += 1;
-    } else if (j < right.length && (
-      i === left.length ||
-      rows[i][j + 1] > rows[i + 1][j] ||
-      (rows[i][j + 1] === rows[i + 1][j] && right[j].guides.length > left[i].guides.length)
-    )) {
-      diff.push({ left: null, right: right[j], type: "added" });
-      j += 1;
-    } else {
-      const action = left[i].change?.action;
-      const orange = action === "move" || (activeMode !== "near-term" && (action === "hide" || action === "hide-tree"));
-      const type = left[i].reference ? "reference" : orange ? "hidden" : "removed";
-      diff.push({ left: left[i], right: null, type });
-      i += 1;
-    }
-  }
-  return diff;
+  if (action === "move") return "hidden";
+  if (["hide", "hide-tree"].includes(action)) return activeMode === "near-term" ? "removed" : "hidden";
+  if (["remove", "remove-tree"].includes(action)) return "removed";
+  if (activeMode !== "near-term" && ["deprecate", "deprecate-tree", "question"].includes(action)) return "deprecated";
+  return "same";
 }
 
 function commentFor(node, side) {
-  if (!node || (node.reference && node.change?.action !== "hide-tree")) return null;
+  if (!node) return null;
   const context = commandNotes[node.sourcePath || node.path];
   const help = side === "after" && commandHelp[node.path];
   const moved = node.change?.action === "move";
@@ -468,10 +415,9 @@ function commentPresentation(comment, side) {
 }
 
 function renderInlineCommentCell(node, side) {
+  if (!expandedComments.has(commentKey(node, side))) return "";
   const comment = commentFor(node, side);
-  if (!comment || !expandedComments.has(commentKey(node, side))) {
-    return '<div class="diff-cell inline-comment-cell" aria-hidden="true"></div>';
-  }
+  if (!comment) return "";
 
   const { tone, status } = commentPresentation(comment, side);
   const path = comment.action === "move" ? `${node.sourcePath} → ${node.path}` : node.path;
@@ -505,43 +451,10 @@ function renderInlineCommentCell(node, side) {
     </div>`;
 }
 
-function renderInlineCommentRow(line, rowClass) {
-  const leftExpanded = line.left && commentFor(line.left, "before") && expandedComments.has(commentKey(line.left, "before"));
-  const rightExpanded = line.right && commentFor(line.right, "after") && expandedComments.has(commentKey(line.right, "after"));
-  if (!leftExpanded && !rightExpanded) return "";
-
-  return `
-    <div class="diff-row inline-comment-row${rowClass}">
-      ${renderInlineCommentCell(line.left, "before")}
-      ${renderInlineCommentCell(line.right, "after")}
-    </div>`;
-}
-
-function renderGhostCell(activeDepths = []) {
-  if (!activeDepths.length) return '<div class="diff-cell empty" aria-hidden="true"><span class="marker"></span></div>';
-
-  const active = new Set(activeDepths);
-  const maxDepth = Math.max(...activeDepths);
-  const guides = Array.from({ length: maxDepth + 1 }, (_, depth) =>
-    `<span class="guide${active.has(depth) ? " has-next" : ""}"></span>`
-  ).join("");
-
-  return `
-    <div class="diff-cell empty" aria-hidden="true">
-      <span class="marker"></span>
-      <div class="ghost-command">
-        <span class="tree-prefix">${guides}</span>
-      </div>
-    </div>`;
-}
-
-function renderCell(node, type, side, ghostDepths = []) {
-  if (!node) return renderGhostCell(ghostDepths);
-
-  const hiddenReference = node.reference && node.change?.action === "hide-tree";
-  const cellType = hiddenReference ? "reference removed" : node.reference ? "reference" :
-    node.temporary ? "temporary" : node.relocated ? "relocated" : type === "same" ? "" : type;
-  const marker = hiddenReference || cellType === "removed" || cellType === "hidden" ? "−" :
+function renderCell(node, side) {
+  const type = rowType(node, side);
+  const cellType = node.temporary ? "temporary" : node.relocated ? "relocated" : type === "same" ? "" : type;
+  const marker = cellType === "removed" || cellType === "hidden" ? "−" :
     cellType === "added" ? "+" : ["temporary", "relocated"].includes(cellType) ? "→" :
       ["modified", "deprecated"].includes(cellType) ? "~" : "";
   const aliases = node.aliases?.length ? `<span class="aliases">(${escapeHtml(node.aliases.join(", "))})</span>` : "";
@@ -576,98 +489,14 @@ function renderCell(node, type, side, ghostDepths = []) {
     </div>`;
 }
 
-function lanesAtBoundary(node, direction) {
-  if (!node) return new Map();
-  const lanes = new Map();
-
-  node.guides.forEach((active, depth) => {
-    if (active) lanes.set(node.laneKeys[depth], depth);
-  });
-
-  const currentDepth = node.guides.length;
-  const currentLane = node.laneKeys[currentDepth];
-  const connectorContinues = direction === "before" || !node.isLast;
-  if (!node.isRoot && connectorContinues && currentLane) {
-    lanes.set(currentLane, currentDepth);
-  }
-  if (direction === "after" && node.collapsible && !node.collapsed) {
-    lanes.set(node.path, node.isRoot ? 0 : currentDepth + 1);
-  }
-
-  return lanes;
-}
-
-function calculateGhostLanes(lines, side) {
-  const result = Array.from({ length: lines.length }, () => []);
-  let index = 0;
-
-  while (index < lines.length) {
-    if (lines[index][side]) {
-      index += 1;
-      continue;
-    }
-
-    const start = index;
-    while (index < lines.length && !lines[index][side]) index += 1;
-    const end = index;
-    const previous = start > 0 ? lines[start - 1][side] : null;
-    const next = end < lines.length ? lines[end][side] : null;
-    const afterPrevious = lanesAtBoundary(previous, "after");
-    const beforeNext = lanesAtBoundary(next, "before");
-    const continuousDepths = [];
-
-    afterPrevious.forEach((depth, key) => {
-      if (beforeNext.get(key) === depth) continuousDepths.push(depth);
-    });
-
-    for (let gapIndex = start; gapIndex < end; gapIndex += 1) {
-      result[gapIndex] = continuousDepths;
-    }
-  }
-
-  return result;
-}
-
 function renderDiff(current) {
   const { before, after } = comparisonTrees(current);
-  const lines = lcsDiff(flatten(withRoot(before), false, [], true), flatten(withRoot(after), true, [], true));
-  // Align common commands and the standalone client reference. Beyond them,
-  // render two independent trees so legacy-only rows don't push tools down.
-  const alignedEnd = lines.findLastIndex(line =>
-    (line.left && line.right) ||
-    (activeMode === "near-term" && (line.left?.reference || line.right?.path.startsWith("client ")))
-  ) + 1;
-  const aligned = lines.slice(0, alignedEnd);
-  const tail = lines.slice(alignedEnd);
-  const leftGhosts = calculateGhostLanes(aligned, "left");
-  const rightGhosts = calculateGhostLanes(aligned, "right");
-
-  diffElement.innerHTML = aligned.map((line, index) => {
-    // Include left-side gaps opposite new client commands, but not gaps in the native tree.
-    const rowClass = activeMode === "near-term" &&
-      (line.left?.reference || (!line.left && line.right?.path.startsWith("client ")))
-      ? " client-reference-row" : "";
-    const commandRow = `
-      <div class="diff-row${rowClass}">
-        ${renderCell(line.left, line.type === "added" ? "same" : line.type, "before", leftGhosts[index])}
-        ${renderCell(line.right, line.type === "removed" || line.type === "hidden" ? "same" : line.type, "after", rightGhosts[index])}
-      </div>`;
-    return commandRow + renderInlineCommentRow(line, rowClass);
-  }).join("") + renderDiffTail(tail);
-}
-
-function renderDiffTail(lines) {
-  if (!lines.length) return "";
-  const column = (key, side) => lines.map(line => {
-    const node = line[key];
-    if (!node) return "";
-    const comment = expandedComments.has(commentKey(node, side)) ? renderInlineCommentCell(node, side) : "";
-    return renderCell(node, line.type, side) + comment;
-  }).join("");
-  return `<div class="diff-tail">
-    <div class="diff-tail-column">${column("left", "before")}</div>
-    <div class="diff-tail-column">${column("right", "after")}</div>
-  </div>`;
+  const column = (nodes, side) => {
+    const rows = flatten(withRoot(nodes), side === "after", [], true);
+    const content = rows.map(node => renderCell(node, side) + renderInlineCommentCell(node, side)).join("");
+    return `<div class="diff-column" data-column="${side}">${content}</div>`;
+  };
+  diffElement.innerHTML = column(before, "before") + column(after, "after");
 }
 
 function renderActiveMode() {
@@ -787,7 +616,7 @@ Promise.all(["current-state.json", "proposed-state.json", "target-state.json",
 ).then(([current, nearTermProposal, targetProposal, notes, snapshot, plan, help, links]) => {
   proposals.set("near-term", nearTermProposal);
   proposals.set("target", targetProposal);
-  clientComparison = prepareClient(snapshot, plan);
+  embeddedClient = prepareClient(snapshot, plan);
   currentState = current;
   commandNotes = notes.notes;
   commandHelp = help;

@@ -73,7 +73,7 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefault
   vm.runInContext(`${source}\n
     globalThis.app = {
       commentFor, commentPresentation, renderCommentLinks, renderInlineCommentCell,
-      escapeHtml, formatComment,
+      escapeHtml, formatComment, rowType,
       get notes() { return commandNotes; },
       set notes(value) { commandNotes = value; },
       get current() { return currentState; },
@@ -88,7 +88,7 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefault
         const { before, after } = comparisonTrees(currentState);
         const left = flatten(withRoot(before), false, [], true);
         const right = flatten(withRoot(after), true, [], true);
-        return { before, after, left, right, lines: lcsDiff(left, right) };
+        return { before, after, left, right };
       }
     };`, context, { timeout: 5000 });
   // Drain the fetch/JSON/Promise.all/render microtasks without a browser or deps.
@@ -103,6 +103,9 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefault
     mode(value) {
       buttons.find(button => button.dataset.proposal === value).dispatch('click');
     },
+    collapse(side, path) {
+      ui.click('collapse', side + ':' + path);
+    },
     click(kind, value) {
       diff.dispatch('click', {
         target: {
@@ -116,7 +119,7 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefault
   // Most tests exercise expanded branches and use the quarterly view as their starting point.
   if (!keepDefaults && ui.app.current) {
     ui.mode('near-term');
-    ui.click('collapse', 'client');
+    ui.collapse('after', 'client');
   }
   return ui;
 }
@@ -126,6 +129,13 @@ function commandPaths(nodes, parent = '') {
     const current = [parent, node.name].filter(Boolean).join(' ');
     return [current, ...commandPaths(node.children || [], current)];
   });
+}
+
+function renderedColumns(ui) {
+  const [outside, before, after] = ui.diff.innerHTML.split(/<div class="diff-column" data-column="(?:before|after)">/);
+  assert.ok(before !== undefined && after !== undefined, 'both tree columns are rendered');
+  assert.equal(outside.trim(), '');
+  return { before, after };
 }
 
 const recoveredNotes = [
@@ -149,7 +159,7 @@ test('the demo opens on the target view with client collapsed', async () => {
 
   ui.mode('near-term');
   assert.equal(client().collapsed, true);
-  ui.click('collapse', 'client');
+  ui.collapse('after', 'client');
   assert.equal(client().collapsed, false);
   ui.mode('target');
   assert.equal(client().collapsed, false);
@@ -265,18 +275,17 @@ test('target help has server, client and permanent server tools, without the tem
     'tools disk', 'tools disk info', 'tools disk format', 'tools disk obliterate',
     'tools scheme', 'tools scheme execute'
   ]);
-  const { left, right, lines } = ui.app.trees();
+  const { left, right } = ui.app.trees();
   assert.equal(right[0].childCount, 3);
   assert.ok(!right.some(node => node.path === 'admin'));
   assert.ok(right.some(node => node.path === 'client admin cluster maintenance approve'));
   assert.ok(right.some(node => node.path === 'client scheme user-attributes list'));
   assert.ok(!left.some(node => node.path === 'client'));
-  const clientLine = lines.find(line => line.right?.path === 'client');
-  assert.equal(clientLine.type, 'added');
-  assert.equal(clientLine.left, null);
-  assert.equal(clientLine.right.change.action, 'add');
-  assert.equal(clientLine.right.collapsible, true);
-  assert.equal(clientLine.right.description, 'Run the embedded YDB CLI');
+  const client = right.find(node => node.path === 'client');
+  assert.equal(ui.app.rowType(client, 'after'), 'added');
+  assert.equal(client.change.action, 'add');
+  assert.equal(client.collapsible, true);
+  assert.equal(client.description, 'Run the embedded YDB CLI');
   assert.doesNotMatch(ui.diff.innerHTML, /class="child-count">0<\/span>/);
 });
 
@@ -308,13 +317,13 @@ test('both proposals mark the server-only scheme command as moved', async () => 
   const ui = await loadApp();
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
-    const { left, right, lines } = ui.app.trees();
+    const { left, right } = ui.app.trees();
     const replacement = 'tools scheme execute';
     const old = left.find(node => node.path === 'db schema execute');
     const adopted = right.find(node => node.path === replacement);
     const comment = ui.app.commentFor(adopted, 'after');
     assert.equal(old.change.action, 'move');
-    assert.equal(lines.find(line => line.left === old).type, 'hidden');
+    assert.equal(ui.app.rowType(old, 'before'), 'hidden');
     assert.equal(adopted.sourcePath, old.path);
     assert.equal(comment.replacement, 'ydbd ' + replacement);
     assert.ok(comment.help);
@@ -384,45 +393,35 @@ test('mode round trips do not duplicate the added client or mutate the current s
   for (const mode of ['target', 'near-term', 'target', 'near-term', 'target']) {
     ui.mode(mode);
     const { left, right } = ui.app.trees();
-    assert.equal(left.filter(node => node.path === 'client').length, mode === 'near-term' ? 1 : 0);
+    assert.equal(left.filter(node => node.path === 'client').length, 0);
     assert.equal(right.filter(node => node.path === 'client').length, 1);
     assert.ok(right.some(node => node.path === 'client scheme cp'));
     assert.equal(ui.elements.get('#quarter-controls').hidden, mode !== 'near-term');
     assert.equal(ui.elements.get('#target-legend').hidden, mode !== 'target');
     assert.equal(JSON.stringify(ui.app.current), JSON.stringify(JSON.parse(baseline)));
   }
-  ui.click('collapse', 'ydbd');
-  const collapsed = ui.app.trees();
-  assert.equal(collapsed.left.length, 1);
-  assert.equal(collapsed.right.length, 1);
-  assert.equal(collapsed.right[0].childCount, 3);
-  assert.match(ui.diff.innerHTML, /class="child-count">3<\/span>/);
-  ui.click('collapse', 'ydbd');
-  assert.equal(ui.app.trees().right.filter(node => !node.path.startsWith('client ')).length, 12);
 });
 
 test('Q4 distinguishes hiding a path from moving it and keeps server unchanged', async () => {
   const ui = await loadApp();
-  const { lines } = ui.app.trees();
-  const server = lines.find(line => line.left?.path === 'server');
-  assert.equal(server.right.path, 'server');
-  assert.equal(server.type, 'same');
+  const { left, right } = ui.app.trees();
+  const before = path => left.find(node => node.path === path);
+  const after = path => right.find(node => node.path === path);
+  assert.equal(ui.app.rowType(before('server'), 'before'), 'same');
+  assert.equal(ui.app.rowType(after('server'), 'after'), 'same');
   for (const command of ['cms', 'db', 'db minikql', 'db schema describe',
     'admin', 'admin blobstorage', 'admin blobstorage config propose storage-pools', 'admin debug', 'admin database',
     'admin tablet # execute', 'admin tablet drain', 'admin tablet fill', 'whoami', 'discovery list']) {
-    const row = lines.find(line => line.left?.path === command);
-    assert.equal(row?.right, null, command);
-    assert.equal(row.type, 'removed', command);
+    assert.equal(after(command), undefined, command);
+    assert.equal(ui.app.rowType(before(command), 'before'), 'removed', command);
   }
   for (const command of ['config', 'config validate', 'db schema execute', 'admin blobstorage config init', 'admin blobstorage config invoke',
     'admin blobstorage disk', 'admin blobstorage genconfig static', 'admin console']) {
-    const row = lines.find(line => line.left?.path === command);
-    assert.equal(row?.right, null, command);
-    assert.equal(row.type, 'hidden', command);
+    assert.equal(after(command), undefined, command);
+    assert.equal(ui.app.rowType(before(command), 'before'), 'hidden', command);
     assert.ok(ui.diff.innerHTML.includes(`class="diff-cell hidden" data-side="before" data-path="${command}"`), command);
   }
-  const ls = lines.find(line => line.left?.path === 'db schema ls');
-  assert.match(ui.app.commentFor(ls.left, 'before').reason, /stderr.*Warning: 'ydbd db schema ls' is deprecated\. Use 'ydbd client scheme ls \/Root\/app' instead\./);
+  assert.match(ui.app.commentFor(before('db schema ls'), 'before').reason, /stderr.*Warning: 'ydbd db schema ls' is deprecated\. Use 'ydbd client scheme ls \/Root\/app' instead\./);
 });
 
 test('Q4 makes tools green and all its descendants orange', async () => {
@@ -456,11 +455,10 @@ test('Q4 makes tools green and all its descendants orange', async () => {
 test('Q4 hides the legacy admin node subtree before removal and keeps client node commands', async () => {
   const ui = await loadApp();
   const legacyPaths = ['admin node', 'admin node *', 'admin node * drain', 'admin node * fill'];
-  const { right, lines } = ui.app.trees();
+  const { left, right } = ui.app.trees();
   for (const command of legacyPaths) {
-    const row = lines.find(line => line.left?.path === command);
-    assert.equal(row?.right, null, command);
-    assert.equal(row.type, 'removed', command);
+    assert.ok(!right.some(node => node.path === command), command);
+    assert.equal(ui.app.rowType(left.find(node => node.path === command), 'before'), 'removed', command);
   }
   const comment = mode => {
     ui.mode(mode);
@@ -475,51 +473,38 @@ test('Q4 hides the legacy admin node subtree before removal and keeps client nod
   assert.match(targetComment.reason, /известных использований не осталось/);
 });
 
-test('Q4 pairs the reference only with common client commands, never with new leaves', async () => {
+test('Q4 distinguishes unchanged, new and modified commands in the embedded client', async () => {
   const ui = await loadApp();
-  const { left, lines } = ui.app.trees();
-  assert.equal(left[0].childCount, ui.app.current.commands.length, 'actual old help has no client');
-  const rootRow = lines.find(line => line.left?.path === 'client');
-  assert.equal(rootRow.right.path, 'client');
-  assert.equal(rootRow.left.reference, true);
-  assert.ok(!rootRow.right.reference);
-  assert.match(ui.diff.innerHTML, /class="diff-cell reference" data-side="before" data-path="client"/);
-  const update = lines.find(line => line.left?.path === 'client update');
-  assert.equal(update.right, null);
-  assert.equal(update.type, 'reference', 'not removed from standalone ydb');
-  const unchanged = lines.find(line => line.left?.path === 'client discovery whoami');
-  assert.equal(unchanged.right.path, unchanged.left.path);
-  assert.equal(unchanged.type, 'same');
+  const { right } = ui.app.trees();
+  const clientNode = path => right.find(node => node.path === 'client' + (path ? ' ' + path : ''));
+  assert.equal(ui.app.rowType(clientNode(), 'after'), 'added');
+  const { after } = renderedColumns(ui);
+  assert.match(after, /class="diff-cell added" data-side="after" data-path="client"/);
+  assert.match(after, /class="diff-cell modified" data-side="after" data-path="client discovery list"/);
+  assert.equal(clientNode('update'), undefined, 'standalone update is not part of the embedded client');
+  assert.equal(ui.app.rowType(clientNode('discovery whoami'), 'after'), 'same');
   const changes = JSON.parse(fs.readFileSync(path.join(root, 'client-plan.json'), 'utf8')).changes;
   for (const change of changes) {
     const path = 'client ' + change.path;
-    const row = lines.find(line => line.right?.path === path);
+    const node = clientNode(change.path);
     if (change.kind === 'hide-tree') {
-      assert.equal(row, undefined, path);
-      const old = lines.find(line => line.left?.path === path);
-      assert.ok(old.left.reference && !old.right, path);
-      assert.equal(ui.app.commentFor(old.left, 'before').reason, change.reason, path);
-      assert.match(ui.diff.innerHTML, new RegExp('class="diff-cell reference removed" data-side="before" data-path="' + path + '"'));
+      assert.equal(node, undefined, path);
+      assert.ok(!ui.app.visibleClientPaths().some(candidate => candidate === path || candidate.startsWith(path + ' ')), path);
       continue;
     }
-    assert.ok(row, path + ' must be visible on first render');
-    assert.equal(row.type, change.kind === 'add' ? 'added' : 'modified', path);
-    if (change.kind === 'add') assert.equal(row.left, null, path);
-    else {
-      assert.equal(row.left?.path, path);
-      assert.ok(row.left.reference);
-      assert.ok(row.right.detail);
-    }
-    assert.equal(ui.app.commentFor(row.right, 'after').reason, change.reason, path);
-    if (change.label) assert.equal(row.right.badge, change.label);
+    assert.ok(node, path + ' must be visible when the client is unfolded');
+    assert.equal(ui.app.rowType(node, 'after'), change.kind === 'add' ? 'added' : 'modified', path);
+    if (change.kind === 'modify') assert.ok(node.detail, path);
+    assert.equal(ui.app.commentFor(node, 'after').reason, change.reason, path);
+    if (change.label) assert.equal(node.badge, change.label);
   }
-  for (const path of ['client scheme cp', 'client admin node drain', 'client admin tablet execute',
-    'client admin database alter', ...['host', 'node', 'pdisk'].map(scope => 'client admin cluster maintenance lock ' + scope)]) {
-    assert.ok(lines.some(line => line.right?.path === path && line.type === 'added'), path);
+  for (const path of ['scheme cp', 'admin node drain', 'admin tablet execute', 'admin database alter',
+    ...['host', 'node', 'pdisk'].map(scope => 'admin cluster maintenance lock ' + scope)]) {
+    assert.equal(ui.app.rowType(clientNode(path), 'after'), 'added', path);
   }
-  for (const path of ['client admin node fill', 'client scheme user-attributes', 'client table options', 'client admin cluster maintenance approve',
-    'client admin cluster maintenance create', 'client admin cluster reassign-tablets', 'client admin bs', 'client admin bs vdisk evict']) {
-    assert.ok(!lines.some(line => line.right?.path === path), path);
+  for (const path of ['admin node fill', 'scheme user-attributes', 'table options', 'admin cluster maintenance approve',
+    'admin cluster maintenance create', 'admin cluster reassign-tablets', 'admin bs', 'admin bs vdisk evict']) {
+    assert.equal(clientNode(path), undefined, path);
   }
 });
 
@@ -527,8 +512,8 @@ test('scheme ID and general user attributes require the future API, not a Q4 com
   const ui = await loadApp();
   const q4 = ui.app.trees();
   for (const leaf of ['ls', 'describe']) {
-    const row = q4.lines.find(line => line.right?.path === 'client scheme ' + leaf);
-    assert.equal(row?.type, 'same');
+    const node = q4.right.find(node => node.path === 'client scheme ' + leaf);
+    assert.equal(ui.app.rowType(node, 'after'), 'same');
   }
   assert.ok(!q4.right.some(node => node.path.startsWith('client scheme user-attributes')));
   const options = q4.left.find(node => node.path === 'db schema table options');
@@ -663,59 +648,54 @@ test('database storage goes through alter; the old pools add stays on the left',
     assert.ok(right.some(node => node.path === prefix + suffix), suffix);
 });
 
-test('reference block covers the left client, its gaps and comments, but not native commands', async () => {
+test('both horizons render independent columns without a placeholder for client', async () => {
   const ui = await loadApp();
-  const rowFor = path => ui.diff.innerHTML.split(/<div class="diff-(?:row|tail-column)/)
-    .find(row => row.includes('data-path="' + path + '"'));
-  assert.match(rowFor('client'), /^ client-reference-row">[\s\S]*В текущем ydbd этой ветки нет/);
-  assert.match(rowFor('client scheme cp'), /^ client-reference-row">\s*<div class="diff-cell empty"/);
-  assert.doesNotMatch(rowFor('db schema execute'), /client-reference-row/);
-  ui.click('comment', 'near-term:after:client scheme cp');
-  assert.match(ui.diff.innerHTML, /class="diff-row inline-comment-row client-reference-row"/);
-  ui.mode('target');
-  assert.doesNotMatch(ui.diff.innerHTML, /client-reference-row/);
-});
-
-test('the proposed tree starts directly after the aligned block in both horizons', async () => {
-  const ui = await loadApp();
-  for (const [mode, first] of [['near-term', 'tools'], ['target', 'client']]) {
+  for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
-    const { left, right } = ui.app.trees();
-    const tail = ui.diff.innerHTML.split('<div class="diff-tail">')[1];
-    const [, before, after] = tail.split('<div class="diff-tail-column">');
+    const { before: oldCommands, left, right } = ui.app.trees();
+    const { before, after } = renderedColumns(ui);
     const paths = html => Array.from(html.matchAll(/data-path="([^"]+)"/g), match => match[1]);
-    assert.deepEqual(paths(before), Array.from(left).slice(left.findIndex(node => node.path === 'admin')).map(node => node.path));
-    assert.deepEqual(paths(after), Array.from(right).slice(right.findIndex(node => node.path === first)).map(node => node.path));
-    assert.doesNotMatch(tail, /diff-cell empty/);
+    assert.deepEqual(commandPaths(oldCommands), commandPaths(ui.app.current.commands), 'left contains only real legacy commands');
+    assert.equal(left[0].childCount, ui.app.current.commands.length);
+    assert.deepEqual(paths(before), Array.from(left, node => node.path));
+    assert.deepEqual(paths(after), Array.from(right, node => node.path));
+    assert.deepEqual(Array.from(right.filter(node => !node.guides.length), node => node.path),
+      ['ydbd', 'server', 'client', 'tools']);
+    assert.doesNotMatch(before, /data-path="client(?: |")|В текущем ydbd этой ветки нет/);
+    assert.doesNotMatch(ui.diff.innerHTML, /class="diff-(?:tail|row)|class="[^"]*client-reference|class="diff-cell (?:empty|reference)/);
     assert.match(before, /class="diff-cell removed" data-side="before" data-path="admin"/);
     assert.match(after, /class="diff-cell added" data-side="after" data-path="tools"/);
 
     ui.click('comment', mode + ':before:admin');
-    const [, leftWithComment, rightWithComment] = ui.diff.innerHTML.split('<div class="diff-tail-column">');
+    const { before: leftWithComment, after: rightWithComment } = renderedColumns(ui);
     assert.match(leftWithComment, /inline-comment tone-removed/);
     assert.equal(rightWithComment, after);
     ui.click('comment', mode + ':before:admin');
+
+    ui.click('comment', mode + ':after:client scheme cp');
+    const { before: leftWithoutComment, after: rightWithHelp } = renderedColumns(ui);
+    assert.equal(leftWithoutComment, before);
+    assert.match(rightWithHelp, /inline-comment tone-added/);
+    ui.click('comment', mode + ':after:client scheme cp');
   }
 });
 
 test('Q4 expands only affected client branches initially and preserves manual folding', async () => {
   const ui = await loadApp();
-  const { left, right } = ui.app.trees();
-  for (const side of [left, right]) {
-    for (const path of ['client', 'client scheme', 'client admin database', 'client discovery'])
-      assert.equal(side.find(node => node.path === path)?.collapsed, false, path);
-    for (const path of ['client config', 'client tools', 'client admin node config'])
-      assert.equal(side.find(node => node.path === path)?.collapsed, true, path);
-  }
-  ui.click('collapse', 'client tools');
-  assert.ok(ui.app.trees().left.some(node => node.path === 'client tools copy'));
+  const { right } = ui.app.trees();
+  for (const path of ['client', 'client scheme', 'client admin database', 'client discovery'])
+    assert.equal(right.find(node => node.path === path)?.collapsed, false, path);
+  for (const path of ['client config', 'client tools', 'client admin node config'])
+    assert.equal(right.find(node => node.path === path)?.collapsed, true, path);
+  const { before } = renderedColumns(ui);
+  ui.collapse('after', 'client tools');
+  assert.equal(renderedColumns(ui).before, before);
   assert.ok(ui.app.trees().right.some(node => node.path === 'client tools copy'));
-  ui.click('collapse', 'client');
+  ui.collapse('after', 'client');
   ui.mode('target');
   ui.mode('near-term');
-  for (const side of [ui.app.trees().left, ui.app.trees().right])
-    assert.ok(!side.some(node => node.path.startsWith('client ')));
-  ui.click('collapse', 'client');
+  assert.ok(!ui.app.trees().right.some(node => node.path.startsWith('client ')));
+  ui.collapse('after', 'client');
   assert.ok(ui.app.trees().right.some(node => node.path === 'client tools copy'));
 });
 
@@ -741,9 +721,13 @@ test('shared facts alone never alter visibility or diff colors', async () => {
   const ui = await loadApp();
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
-    const signature = () => JSON.stringify(ui.app.trees().lines.map(line => [
-      line.left?.path, line.right?.path, line.type
-    ]));
+    const signature = () => {
+      const { left, right } = ui.app.trees();
+      return JSON.stringify([
+        left.map(node => [node.path, ui.app.rowType(node, 'before')]),
+        right.map(node => [node.path, ui.app.rowType(node, 'after')])
+      ]);
+    };
     const baseline = signature();
     const originalNotes = ui.app.notes;
     ui.app.notes = { server: { text: 'A factual note with no migration decision.' } };
@@ -768,7 +752,7 @@ test('comment toggle shows a one-sided card; horizon changes its decision but no
     assert.equal((ui.diff.innerHTML.match(/<article class="inline-comment /g) || []).length, 1);
     assert.match(ui.diff.innerHTML, /change-scheme-limits#actions/);
     assert.match(ui.diff.innerHTML, /rel="noopener noreferrer"/);
-    const [, leftColumn, rightColumn] = ui.diff.innerHTML.split('<div class="diff-tail-column">');
+    const { before: leftColumn, after: rightColumn } = renderedColumns(ui);
     assert.match(leftColumn, /inline-comment-context/);
     assert.doesNotMatch(rightColumn, /inline-comment-context/);
     if (previous) {
@@ -798,7 +782,7 @@ test('moved commands carry shared context to the new side only', async () => {
   assert.match(ui.diff.innerHTML, /Disk info stays local\./);
 });
 
-test('the legacy admin console starts folded and opens on both sides', async () => {
+test('the legacy admin console and its mirror start folded and open independently', async () => {
   const ui = await loadApp();
   const check = (nodes, path, collapsed) => {
     assert.equal(nodes.find(node => node.path === path).collapsed, collapsed);
@@ -807,33 +791,64 @@ test('the legacy admin console starts folded and opens on both sides', async () 
   ui.mode('target');
   check(ui.app.trees().left, 'admin console', true);
   ui.mode('near-term');
-  for (const collapsed of [true, false]) {
+  const checkBoth = (beforeCollapsed, afterCollapsed) => {
     const { left, right } = ui.app.trees();
-    check(left, 'admin console', collapsed);
-    check(right, 'tools admin console', collapsed);
-    if (collapsed) ui.click('collapse', 'admin console');
-  }
+    check(left, 'admin console', beforeCollapsed);
+    check(right, 'tools admin console', afterCollapsed);
+  };
+  checkBoth(true, true);
+  ui.collapse('before', 'admin console');
+  checkBoth(false, true);
+  ui.collapse('after', 'tools admin console');
+  checkBoth(false, false);
+  ui.collapse('before', 'admin console');
+  checkBoth(true, false);
 });
 
-test('collapse stays synchronized, including the moved disk subtree across horizons', async () => {
+test('the moved disk subtree keeps independent folding across horizons', async () => {
   const ui = await loadApp();
   const source = 'admin blobstorage disk';
   const target = 'tools disk';
-  ui.click('collapse', source);
-  let trees = ui.app.trees();
-  for (const [side, path] of [[trees.left, source], [trees.right, target]]) {
-    assert.equal(side.find(node => node.path === path).collapsed, true);
-    assert.ok(!side.some(node => node.path.startsWith(`${path} `)));
-  }
+  const check = (beforeCollapsed, afterCollapsed) => {
+    const { left, right } = ui.app.trees();
+    for (const [side, path, collapsed] of [[left, source, beforeCollapsed], [right, target, afterCollapsed]]) {
+      assert.equal(side.find(node => node.path === path).collapsed, collapsed, path);
+      assert.equal(side.some(node => node.path === `${path} info`), !collapsed, path);
+    }
+  };
+  check(false, false);
+  ui.collapse('before', source);
+  check(true, false);
   ui.mode('target');
-  trees = ui.app.trees();
-  assert.equal(trees.left.find(node => node.path === source).collapsed, true);
-  assert.equal(trees.right.find(node => node.path === target).collapsed, true);
-  assert.ok(!trees.right.some(node => node.path.startsWith(`${target} `)));
-  ui.click('collapse', source);
-  trees = ui.app.trees();
-  assert.ok(trees.left.some(node => node.path === `${source} info`));
-  assert.ok(trees.right.some(node => node.path === `${target} info`));
+  check(true, false);
+  ui.collapse('after', target);
+  ui.collapse('before', source);
+  check(false, true);
+  ui.mode('near-term');
+  check(false, true);
+});
+
+test('folding a root leaves the other column intact in both horizons', async () => {
+  const ui = await loadApp();
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    const { before, after } = renderedColumns(ui);
+    assert.match(before, /data-collapse="before:ydbd" aria-expanded="true"/);
+    assert.match(after, /data-collapse="after:ydbd" aria-expanded="true"/);
+    ui.collapse('before', 'ydbd');
+    let columns = renderedColumns(ui);
+    assert.equal(ui.app.trees().left.length, 1);
+    assert.equal(columns.after, after);
+    assert.match(columns.before, /data-collapse="before:ydbd" aria-expanded="false"/);
+    ui.collapse('before', 'ydbd');
+    ui.collapse('after', 'ydbd');
+    columns = renderedColumns(ui);
+    assert.equal(ui.app.trees().right.length, 1);
+    assert.equal(columns.before, before);
+    assert.match(columns.after, /data-collapse="after:ydbd" aria-expanded="false"/);
+    assert.match(columns.after, /class="child-count">3<\/span>/);
+    ui.collapse('after', 'ydbd');
+  }
 });
 
 test('comment text/link labels are escaped and unsafe protocols never become links', async () => {
@@ -881,20 +896,20 @@ test('tracker links appear only in the opened card for that command', async () =
 test('missing notes file displays a loading error instead of an incomplete comparison', async () => {
   const ui = await loadApp({ failedFile: 'command-notes.json' });
   assert.match(ui.diff.innerHTML, /Не удалось загрузить command-notes\.json/);
-  assert.doesNotMatch(ui.diff.innerHTML, /class="diff-row"/);
+  assert.doesNotMatch(ui.diff.innerHTML, /class="diff-column"/);
 });
 
 test('incomplete client data does not silently produce a misleading Q4 diff', async () => {
   for (const file of ['client-current.json', 'client-plan.json']) {
     const ui = await loadApp({ failedFile: file });
     assert.ok(ui.diff.innerHTML.includes(file));
-    assert.doesNotMatch(ui.diff.innerHTML, /class="diff-row"/);
+    assert.doesNotMatch(ui.diff.innerHTML, /class="diff-column"/);
   }
   for (const change of [{ kind: 'add', path: 'scheme ls' }, { kind: 'modify', path: 'no-such-command' }]) {
     const ui = await loadApp({ dataOverrides: { 'client-plan.json': { changes: [change] } } });
     assert.match(ui.diff.innerHTML, /client-plan\.json/);
     assert.ok(ui.diff.innerHTML.includes(change.path));
-    assert.doesNotMatch(ui.diff.innerHTML, /class="diff-row"/);
+    assert.doesNotMatch(ui.diff.innerHTML, /class="diff-column"/);
   }
 });
 
