@@ -10,7 +10,7 @@
     "client": { "childOrder": ["internal"] },
     "client internal": { "description": "Work with internal server APIs", "subtreeSummary": "только в ydbd client", "relocatedChildren": true },
     "client internal scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] },
-    "tools": { "description": "Work with local server resources", "childOrder": ["admin", "config", "disk"], "relocatedChildren": true },
+    "tools": { "description": "Tools for working with local server resources", "childOrder": ["admin", "config", "disk"], "relocatedChildren": true },
     "tools admin": { "temporary": true, "subtreeSummary": "временное зеркало" },
     "tools admin bs": { "aliases": ["blobstorage"], "description": "Blob Storage management" },
     "tools disk": { "description": "Local PDisk operations", "childOrder": ["info", "format", "obliterate"] }

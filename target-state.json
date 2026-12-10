@@ -17,7 +17,7 @@
     "client": { "childOrder": ["internal"] },
     "client internal": { "description": "Work with internal server APIs", "subtreeSummary": "только в ydbd client" },
     "client internal scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] },
-    "tools": { "description": "Work with local server resources", "childOrder": ["config", "disk"] },
+    "tools": { "description": "Tools for working with local server resources", "childOrder": ["config", "disk"] },
     "tools disk": {
       "description": "Local PDisk operations",
       "childOrder": ["info", "format", "obliterate"]

@@ -437,7 +437,7 @@ test('Q4 makes tools green and all its descendants orange', async () => {
   const find = path => right.find(node => node.path === path);
   assert.deepEqual(Array.from(right.filter(node => node.guides.length === 0 && !node.isRoot), node => node.path),
     ['server', 'client', 'tools']);
-  assert.equal(find('tools').description, 'Work with local server resources');
+  assert.equal(find('tools').description, 'Tools for working with local server resources');
   assert.deepEqual(Array.from(right.filter(node => node.temporary), node => node.path), [
     'tools admin', 'tools admin bs', 'tools admin bs config', 'tools admin bs config init',
     'tools admin bs config invoke', 'tools admin bs genconfig', 'tools admin bs genconfig static',
