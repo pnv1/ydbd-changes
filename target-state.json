@@ -3,7 +3,7 @@
   "id": "target",
   "title": "Целевая структура команд ydbd",
   "columnLabel": "Конечная цель",
-  "summary": "В корне — server, client и tools. В tools остаются config validate, disk и scheme execute, без временного зеркала admin. В client показано полное дерево YDB CLI с изменениями 2026Q4 и последующими дополнениями.",
+  "summary": "В корне — server, client и tools. Служебная команда internal scheme execute есть только в ydbd client. В tools остаются локальные config validate и disk, без временного зеркала admin.",
   "principle": "Команды public API реализуются один раз в YDB CLI и доступны как ydb … и ydbd client …. Служебный db schema execute не переносится в public API.",
   "rootOrder": ["server", "client", "tools"],
   "targetNodes": {
@@ -14,8 +14,10 @@
     "client admin cluster maintenance approve": { "subtreeSummary": "нужен public API" },
     "client admin cluster state": { "subtreeSummary": "обсуждается состав сводки" },
     "client admin cluster reassign-tablets": { "subtreeSummary": "отдельное предложение для стабильного CLI" },
-    "tools": { "description": "Work with local server resources and internal APIs", "childOrder": ["config", "disk", "scheme"] },
-    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] },
+    "client": { "childOrder": ["internal"] },
+    "client internal": { "description": "Work with internal server APIs", "subtreeSummary": "только в ydbd client" },
+    "client internal scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] },
+    "tools": { "description": "Work with local server resources", "childOrder": ["config", "disk"] },
     "tools disk": {
       "description": "Local PDisk operations",
       "childOrder": ["info", "format", "obliterate"]
@@ -26,13 +28,13 @@
       "path": "tools",
       "action": "add",
       "decision": "accepted",
-      "reason": "Постоянные серверные утилиты: локальные файлы и диски, операции через внутреннее API. Временное дерево tools admin уходит."
+      "reason": "Проверка локальных конфигураций и работа с дисками. Временное дерево tools admin уходит."
     },
     {
       "path": "client",
       "action": "add",
       "decision": "accepted",
-      "reason": "Одна реализация клиентских команд доступна как ydb … и ydbd client …; например, ydbd client discovery whoami. ydbd client admin сохраняется, а старый корневой ydbd admin уходит. Опции подключения задаются после client. Профили общие с ydb; legacy-профили остаются только у старых команд и не получают приоритета в client. Самообновление и проверка обновлений встроенного клиента отключены. Версия встроенного CLI привязана к сборке сервера, standalone ydb обновляется независимо."
+      "reason": "Публичные команды и профили общие с ydb. Ветка internal есть только в ydbd client. Ветка ydbd client admin сохраняется, а старый корневой ydbd admin уходит. Опции подключения задаются после client. Версия встроенного клиента привязана к сборке сервера, отдельного обновления нет. Команды version, update и config completion в клиент не встраиваем."
     },
     {
       "path": "client admin cluster maintenance lock host",
@@ -194,10 +196,10 @@
     {
       "path": "db schema execute",
       "action": "move",
-      "targetPath": "tools scheme execute",
+      "targetPath": "client internal scheme execute",
       "decision": "accepted",
-      "replacement": "ydbd tools scheme execute",
-      "reason": "Служебная операция остаётся в серверном бинарнике под новым путём. Внутренний protobuf SchemeShard не выносим в public API."
+      "replacement": "ydbd client internal scheme execute",
+      "reason": "Только во встроенном клиенте. Используем прежний endpoint и внутренний протокол SchemeShard, без изменений public API."
     },
     {
       "path": "db schema user-attribute",

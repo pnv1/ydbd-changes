@@ -133,11 +133,12 @@ function buildTargetTree(currentTree, embeddedClient) {
   const pendingParents = proposal.changes.filter(change => change.action === "add" && change.decision !== "accepted");
 
   proposal.changes.filter(change => change.decision === "accepted").forEach(change => {
+    const destination = change.targetPath || change.path;
+    if (pendingParents.some(parent => destination.startsWith(parent.path + " "))) return;
     if (change.action === "move") {
       const source = findNode(currentTree, change.path);
       insertPath(target, change.targetPath.split(" "), source, change);
     } else if (change.action === "add") {
-      if (pendingParents.some(parent => change.path.startsWith(parent.path + " "))) return;
       if (change.path === embeddedClient?.path) {
         // Start from the full Q4 client, preserving all subtree changes and visibility.
         const [client] = cloneTree([embeddedClient]);
@@ -187,18 +188,14 @@ function prepareClient(snapshot, plan) {
     name: "client", path: "client", children: markTree(snapshot.commands, "client", false)
   };
   const after = cloneTree([root])[0];
-  const update = after.children.findIndex(node => node.name === "update");
-  if (update >= 0) after.children.splice(update, 1); // only standalone ydb updates itself
+  after.children = after.children.filter(node => !["update", "version"].includes(node.name));
+  const config = findNode(after.children, "client config");
+  if (config) config.children = config.children.filter(node => node.name !== "completion");
 
   after.description = "Run the embedded YDB CLI";
-  after.change = { path: "client", action: "embed", reason: "Команды общего клиента можно вызвать как ydb … или как ydbd client …. Профили общие; встроенный клиент обновляется вместе с сервером." };
 
   const expanded = new Set(["client"]);
-  const updates = [...plan.changes, {
-    path: "version", kind: "modify", detail: "+ версия сборки",
-    reason: "Во встроенном клиенте version показывает версию YDB CLI и серверную сборку. Версия отдельного ydb от неё не зависит."
-  }];
-  for (const change of updates) {
+  for (const change of plan.changes) {
     let node = after;
     const segments = change.path.split(" ");
     for (const [index, name] of segments.entries()) {
@@ -231,10 +228,7 @@ function prepareClient(snapshot, plan) {
 
 function comparisonTrees(current) {
   const before = markTree(current.commands);
-  const after = buildTargetTree(before, activeMode === "target" ? embeddedClient : undefined);
-  if (activeMode === "near-term") {
-    after.splice(after.findIndex(node => node.name === "server") + 1, 0, embeddedClient);
-  }
+  const after = buildTargetTree(before, embeddedClient);
   return { before, after };
 }
 

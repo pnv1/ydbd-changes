@@ -272,8 +272,7 @@ test('target help has server, client and permanent server tools, without the tem
   ui.mode('target');
   assert.deepEqual(Array.from(ui.app.trees().right, node => node.path).filter(path => !path.startsWith('client ')), [
     'ydbd', 'server', 'client', 'tools', 'tools config', 'tools config validate',
-    'tools disk', 'tools disk info', 'tools disk format', 'tools disk obliterate',
-    'tools scheme', 'tools scheme execute'
+    'tools disk', 'tools disk info', 'tools disk format', 'tools disk obliterate'
   ]);
   const { left, right } = ui.app.trees();
   assert.equal(right[0].childCount, 3);
@@ -318,7 +317,7 @@ test('both proposals mark the server-only scheme command as moved', async () => 
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
     const { left, right } = ui.app.trees();
-    const replacement = 'tools scheme execute';
+    const replacement = 'client internal scheme execute';
     const old = left.find(node => node.path === 'db schema execute');
     const adopted = right.find(node => node.path === replacement);
     const comment = ui.app.commentFor(adopted, 'after');
@@ -326,7 +325,15 @@ test('both proposals mark the server-only scheme command as moved', async () => 
     assert.equal(ui.app.rowType(old, 'before'), 'hidden');
     assert.equal(adopted.sourcePath, old.path);
     assert.equal(comment.replacement, 'ydbd ' + replacement);
-    assert.ok(comment.help);
+    assert.match(comment.help.before[0], /ydbd -s "\$LEGACY_ENDPOINT" db schema execute/);
+    assert.match(comment.help.examples[0], /ydbd client -e "\$LEGACY_ENDPOINT" internal scheme execute/);
+    assert.equal(comment.help.results[0].stdout, 'TxId: 12345');
+    if (mode === 'near-term') assert.match(comment.reason, /stderr/);
+    assert.ok(!right.some(node => node.path.startsWith('tools scheme')));
+    const paths = ui.app.visibleClientPaths();
+    for (const excluded of ['version', 'update', 'config completion']) {
+      assert.ok(!paths.includes('client ' + excluded), excluded);
+    }
     assert.ok(!left.some(node => node.path === replacement));
     assert.ok(!right.some(node => node.path === old.path));
     assert.match(adopted.description, /internal protobuf/);
@@ -430,7 +437,7 @@ test('Q4 makes tools green and all its descendants orange', async () => {
   const find = path => right.find(node => node.path === path);
   assert.deepEqual(Array.from(right.filter(node => node.guides.length === 0 && !node.isRoot), node => node.path),
     ['server', 'client', 'tools']);
-  assert.equal(find('tools').description, 'Work with local server resources and internal APIs');
+  assert.equal(find('tools').description, 'Work with local server resources');
   assert.deepEqual(Array.from(right.filter(node => node.temporary), node => node.path), [
     'tools admin', 'tools admin bs', 'tools admin bs config', 'tools admin bs config init',
     'tools admin bs config invoke', 'tools admin bs genconfig', 'tools admin bs genconfig static',
@@ -444,7 +451,7 @@ test('Q4 makes tools green and all its descendants orange', async () => {
     assert.ok(ui.diff.innerHTML.includes(`class="diff-cell ${node.temporary ? 'temporary' : 'relocated'}" data-side="after" data-path="${node.path}"`), node.path);
   }
   assert.equal(ui.app.commentPresentation(ui.app.commentFor(find('tools admin'), 'after'), 'after').status, 'Временное зеркало');
-  for (const path of ['tools config validate', 'tools disk info', 'tools disk format', 'tools disk obliterate', 'tools scheme execute']) {
+  for (const path of ['tools config validate', 'tools disk info', 'tools disk format', 'tools disk obliterate']) {
     assert.equal(find(path)?.temporary, undefined, path);
     assert.ok(find(path), path);
   }

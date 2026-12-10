@@ -9,7 +9,7 @@
   "client scheme user-attributes get": "https://st.yandex-team.ru/YDBAPPTEAM-2293",
   "client scheme user-attributes set": "https://st.yandex-team.ru/YDBAPPTEAM-2293",
   "client scheme user-attributes delete": "https://st.yandex-team.ru/YDBAPPTEAM-2293",
-  "tools scheme execute": "https://st.yandex-team.ru/YDBAPPTEAM-2293",
+  "client internal scheme execute": "https://st.yandex-team.ru/YDBAPPTEAM-2293",
   "client admin cluster state": "https://st.yandex-team.ru/YDBAPPTEAM-2287",
   "client admin cluster maintenance lock host": "https://st.yandex-team.ru/YDBAPPTEAM-2287",
   "client admin cluster maintenance lock node": "https://st.yandex-team.ru/YDBAPPTEAM-2287",

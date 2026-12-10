@@ -19,12 +19,6 @@
     ],
     "inputNote": "Формат не меняется: оба файла — полные YAML-конфиги сервера, как у ydbd config validate."
   },
-  "client version": {
-    "usage": "ydbd client version",
-    "examples": [
-      "ydbd client version"
-    ]
-  },
   "client discovery list": {
     "usage": "ydb discovery list [--show-discovery-location]",
     "options": [
@@ -197,22 +191,23 @@
       "ydbd db schema attribute del /Root/sales team"
     ]
   },
-  "tools scheme execute": {
-    "usage": "ydbd tools scheme execute SCHEMA_PROTO [--txid]",
+  "client internal scheme execute": {
+    "usage": "ydbd client -e ENDPOINT internal scheme execute SCHEMA_PROTO [--txid]",
     "options": [
+      "-e, --endpoint ENDPOINT — адрес с включённым сервисом legacy. Для TLS укажите grpcs://, если legacy включён на этом TLS-порту. Старый вызов по-прежнему принимает -s в корне ydbd.",
       "SCHEMA_PROTO — файл с внутренним TModifyScript либо сам protobuf в текстовом виде.",
-      "-t, --txid — напечатать ID транзакции, если сервер его вернул. Это перенос существующей служебной команды, не публичный API."
+      "-t, --txid — напечатать ID транзакции, если сервер его вернул."
     ],
     "examples": [
-      "ydbd tools scheme execute schema-script.pb.txt --txid"
+      "ydbd client -e \"$LEGACY_ENDPOINT\" internal scheme execute schema-script.pb.txt --txid"
     ],
     "before": [
-      "ydbd db schema execute schema-script.pb.txt --txid"
+      "ydbd -s \"$LEGACY_ENDPOINT\" db schema execute schema-script.pb.txt --txid"
     ],
     "inputNote": "Формат не меняется: тот же текстовый TModifyScript, что для ydbd db schema execute.",
     "results": [
       {
-        "command": "ydbd tools scheme execute schema-script.pb.txt --txid",
+        "command": "ydbd client -e \"$LEGACY_ENDPOINT\" internal scheme execute schema-script.pb.txt --txid",
         "stdout": "TxId: 12345"
       }
     ]
