@@ -5,6 +5,11 @@ const proposalButtons = [...document.querySelectorAll("[data-proposal]")];
 const targetHeading = document.querySelector("#target-heading");
 const quarterControls = document.querySelector("#quarter-controls");
 const targetLegend = document.querySelector("#target-legend");
+const modeHashes = { "near-term": "#plan-2026q4", target: "#target" };
+
+function modeFromLocation() {
+  return Object.keys(modeHashes).find(mode => modeHashes[mode] === window.location.hash) ?? "target";
+}
 
 let proposal;
 let currentState;
@@ -12,7 +17,7 @@ let commandNotes = {};
 let commandHelp = {};
 let trackerLinks = {};
 let embeddedClient;
-let activeMode = "target";
+let activeMode = modeFromLocation();
 const proposals = new Map();
 const collapsedPaths = new Set(["before:admin console", "after:client", "after:tools admin console"]);
 const expandedComments = new Set();
@@ -529,12 +534,20 @@ diffElement.addEventListener("click", event => {
   }
 });
 
+function selectMode(mode) {
+  if (mode === activeMode) return;
+  activeMode = mode;
+  renderActiveMode();
+}
+
 proposalButtons.forEach(button => {
   button.addEventListener("click", () => {
-    activeMode = button.dataset.proposal;
-    renderActiveMode();
+    const mode = button.dataset.proposal;
+    window.location.hash = modeHashes[mode];
+    selectMode(mode);
   });
 });
+window.addEventListener("hashchange", () => selectMode(modeFromLocation()));
 
 descriptionToggle.addEventListener("change", () => {
   diffElement.classList.toggle("hide-descriptions", !descriptionToggle.checked);

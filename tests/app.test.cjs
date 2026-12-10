@@ -30,7 +30,7 @@ function element(dataset = {}) {
   };
 }
 
-async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefaults = false } = {}) {
+async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefaults = false, hash = '' } = {}) {
   const elements = new Map([
     ['#diff', element()],
     ['#description-toggle', element()],
@@ -52,9 +52,11 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefault
   resizer.setPointerCapture = id => { resizer.captureId = id; };
   elements.set('#diff-resizer', resizer);
   const buttons = ['near-term', 'target'].map(proposal => element({ proposal }));
+  const window = { ...element(), location: { hash } };
   const requests = [];
   const context = vm.createContext({
     URL,
+    window,
     document: {
       querySelector: selector => elements.get(selector),
       querySelectorAll: selector => selector === '[data-proposal]' ? buttons : []
@@ -96,6 +98,7 @@ async function loadApp({ failedFile, fetchError, dataOverrides = {}, keepDefault
   const diff = elements.get('#diff');
   const ui = {
     app: context.app,
+    window,
     diff,
     elements,
     columnStyles,
@@ -163,6 +166,33 @@ test('the demo opens on the target view with client collapsed', async () => {
   assert.equal(client().collapsed, false);
   ui.mode('target');
   assert.equal(client().collapsed, false);
+});
+
+test('shareable hashes select the initial horizon and unknown hashes fall back to the target', async () => {
+  for (const [hash, mode] of [['#plan-2026q4', 'near-term'], ['#target', 'target'], ['', 'target'], ['#unknown', 'target']]) {
+    const ui = await loadApp({ keepDefaults: true, hash });
+    assert.equal(ui.diff.dataset.proposal, mode, hash);
+    assert.equal(renderedColumns(ui).after.includes('data-path="tools admin"'), mode === 'near-term', hash);
+  }
+});
+
+test('tab clicks render immediately and hash changes restore the view on Back and Forward', async () => {
+  const ui = await loadApp({ keepDefaults: true });
+  const check = (hash, heading) => {
+    assert.equal(ui.window.location.hash, hash);
+    assert.equal(ui.elements.get('#target-heading').textContent, heading);
+  };
+  // Our stub does not fire hashchange on assignment: a click must render on its own.
+  ui.mode('near-term');
+  check('#plan-2026q4', 'План 2026Q4');
+  ui.mode('target');
+  check('#target', 'Конечная цель');
+
+  for (const [hash, heading] of [['#plan-2026q4', 'План 2026Q4'], ['#target', 'Конечная цель']]) {
+    ui.window.location.hash = hash;
+    ui.window.dispatch('hashchange');
+    check(hash, heading);
+  }
 });
 
 test('the split defaults to 40/60, supports drag and keyboard, and survives a horizon switch', async () => {
