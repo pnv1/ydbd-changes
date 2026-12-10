@@ -3,14 +3,12 @@
   "id": "near-term",
   "title": "План 2026Q4",
   "columnLabel": "План 2026Q4",
-  "summary": "Встраиваем YDB CLI как ydbd client. Только во встроенном клиенте добавляем internal scheme execute. Корневой admin скрываем из справки; оставшиеся команды BlobStorage и Console временно доступны в tools admin.",
+  "summary": "Встраиваем YDB CLI как ydbd client. Служебную команду db schema execute переносим в tools scheme execute. Корневой admin скрываем из справки; оставшиеся команды BlobStorage и Console временно доступны в tools admin.",
   "principle": "Новые клиентские команды добавляются в общий YDB CLI, а не в старые сетевые ветки ydbd. До отключения старого пути проверяем доступность полноценной замены; скрытие из справки само по себе не отключает команду.",
   "rootOrder": ["server", "client", "tools"],
   "targetNodes": {
-    "client": { "childOrder": ["internal"] },
-    "client internal": { "description": "Work with internal server APIs", "subtreeSummary": "только в ydbd client", "relocatedChildren": true },
-    "client internal scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] },
-    "tools": { "description": "Tools for working with local server resources", "childOrder": ["admin", "config", "disk"], "relocatedChildren": true },
+    "tools": { "description": "Tools for working with local server resources and internal APIs", "childOrder": ["admin", "config", "disk", "scheme"], "relocatedChildren": true },
+    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] },
     "tools admin": { "temporary": true, "subtreeSummary": "временное зеркало" },
     "tools admin bs": { "aliases": ["blobstorage"], "description": "Blob Storage management" },
     "tools disk": { "description": "Local PDisk operations", "childOrder": ["info", "format", "obliterate"] }
@@ -37,7 +35,7 @@
       "path": "client",
       "action": "add",
       "decision": "accepted",
-      "reason": "Публичные команды и профили общие с ydb. Ветка internal есть только в ydbd client. Команды version, update и config completion в клиент не встраиваем."
+      "reason": "Публичные команды и профили общие с ydb. Команды version, update и config completion в клиент не встраиваем."
     },
     {
       "path": "admin",
@@ -49,7 +47,7 @@
       "path": "tools",
       "action": "add",
       "decision": "accepted",
-      "reason": "Локальные операции с конфигурацией и дисками. В tools admin временно видны оставшиеся команды BlobStorage и Console."
+      "reason": "Локальные операции с конфигурацией и дисками, а также служебные вызовы через внутренние API. В tools admin временно видны оставшиеся команды BlobStorage и Console."
     },
     {
       "path": "tools admin",
@@ -292,10 +290,10 @@
     {
       "path": "db schema execute",
       "action": "move",
-      "targetPath": "client internal scheme execute",
+      "targetPath": "tools scheme execute",
       "decision": "accepted",
-      "replacement": "ydbd client internal scheme execute",
-      "reason": "Старый путь скрываем, но он продолжает работать и выводит в stderr предупреждение с новым вызовом. Обработчик и внутренний протокол SchemeShard не меняются."
+      "replacement": "ydbd tools scheme execute",
+      "reason": "Опции подключения задаются после execute. Старый путь скрываем, но он продолжает работать и выводит в stderr предупреждение с новым вызовом. Внутренний RPC и формат запроса не меняются."
     },
     {
       "path": "db schema user-attribute",

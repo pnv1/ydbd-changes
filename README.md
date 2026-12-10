@@ -18,7 +18,9 @@
 
 Серверные ветки для обоих вариантов вычисляются из `current-state.json`. Клиент собирается из `client-current.json` и `client-plan.json`; в конечном режиме поверх этого дерева применяются дополнения из `target-state.json`.
 
-В обоих горизонтах корень — `server`, `client`, `tools`. В `tools` остаются локальные `config validate` и `disk`. Служебная команда `ydbd client internal scheme execute` доступна только во встроенном клиенте. В целевом клиенте показаны дополнения к кварталу: ID и пользовательские атрибуты схемы, `maintenance approve`, опция `lock host --evict-vdisks` и обсуждаемые команды уровня кластера. В 2026Q4 разрешения запрашивают через `maintenance lock host/node/pdisk`, без универсального `maintenance create`.
+В обоих горизонтах корень — `server`, `client`, `tools`. В `tools` остаются локальные `config validate` и `disk`, а также служебная команда `scheme execute`. Она использует прежний внутренний RPC и принимает опции подключения после `execute`: `ydbd tools scheme execute -e "$LEGACY_ENDPOINT" schema-script.pb.txt --txid`.
+
+В целевом клиенте показаны дополнения к кварталу: ID и пользовательские атрибуты схемы, `maintenance approve`, опция `lock host --evict-vdisks` и обсуждаемые команды уровня кластера. В 2026Q4 разрешения запрашивают через `maintenance lock host/node/pdisk`, без универсального `maintenance create`.
 
 Без указания вкладки демо открывается на «Конечной цели» со свёрнутым `client`. При переключении вкладок адрес обновляется, его можно скопировать. После раскрытия `client` в плане 2026Q4 видны прежде всего те подветки, в которых планируются изменения.
 

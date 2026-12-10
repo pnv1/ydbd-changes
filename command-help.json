@@ -191,15 +191,18 @@
       "ydbd db schema attribute del /Root/sales team"
     ]
   },
-  "client internal scheme execute": {
-    "usage": "ydbd client -e ENDPOINT internal scheme execute SCHEMA_PROTO [--txid]",
+  "tools scheme execute": {
+    "usage": "ydbd tools scheme execute -e ENDPOINT [OPTIONS] SCHEMA_PROTO [--txid]",
     "options": [
-      "-e, --endpoint ENDPOINT — адрес с включённым сервисом legacy. Для TLS укажите grpcs://, если legacy включён на этом TLS-порту. Старый вызов по-прежнему принимает -s в корне ydbd.",
+      "-e, --endpoint ENDPOINT — адрес с включённым legacy-сервисом. Для TLS укажите grpcs://, если сервис доступен на этом TLS-порту.",
+      "--token-file PATH — файл с токеном. Параметры подключения и аутентификации указываются у самой команды execute.",
+      "--ca-file PATH — корневой сертификат для TLS. Для mTLS дополнительно укажите --client-cert-file PATH и --client-cert-key-file PATH.",
       "SCHEMA_PROTO — файл с внутренним TModifyScript либо сам protobuf в текстовом виде.",
       "-t, --txid — напечатать ID транзакции, если сервер его вернул."
     ],
     "examples": [
-      "ydbd client -e \"$LEGACY_ENDPOINT\" internal scheme execute schema-script.pb.txt --txid"
+      "ydbd tools scheme execute -e \"$LEGACY_ENDPOINT\" schema-script.pb.txt --txid",
+      "ydbd tools scheme execute --help"
     ],
     "before": [
       "ydbd -s \"$LEGACY_ENDPOINT\" db schema execute schema-script.pb.txt --txid"
@@ -207,7 +210,7 @@
     "inputNote": "Формат не меняется: тот же текстовый TModifyScript, что для ydbd db schema execute.",
     "results": [
       {
-        "command": "ydbd client -e \"$LEGACY_ENDPOINT\" internal scheme execute schema-script.pb.txt --txid",
+        "command": "ydbd tools scheme execute -e \"$LEGACY_ENDPOINT\" schema-script.pb.txt --txid",
         "stdout": "TxId: 12345"
       }
     ]
