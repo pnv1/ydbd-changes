@@ -686,8 +686,40 @@ test('database storage goes through alter; the old pools add stays on the left',
   const reason = ui.app.commentFor(alter, 'after').reason;
   assert.match(reason, /--add-storage-units/);
   assert.match(reason, /--remove-storage-units/);
-  for (const suffix of ['status', 'quotas get', 'quotas set', 'units add', 'units remove', 'units register', 'units deregister'])
+  for (const suffix of ['options', 'status', 'quotas get', 'quotas set'])
     assert.ok(right.some(node => node.path === prefix + suffix), suffix);
+});
+
+test('both horizons retire legacy compute-unit commands without a CLI or YAML replacement', async () => {
+  const ui = await loadApp();
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    const { left, right } = ui.app.trees();
+    const branch = 'admin database * units';
+    const old = left.find(node => node.path === branch);
+    const policy = ui.app.commentFor(old, 'before');
+    assert.equal(policy.replacement, 'Нет');
+    assert.equal(policy.action, mode === 'near-term' ? 'hide-tree' : 'remove-tree');
+    assert.match(policy.reason, mode === 'near-term' ? /пользователей.*нет/ : /после проверки совместимости/);
+    for (const action of ['add', 'remove', 'register', 'deregister']) {
+      const leaf = left.find(node => node.path === branch + ' ' + action);
+      assert.equal(ui.app.commentFor(leaf, 'before').action, policy.action);
+    }
+    assert.ok(!ui.app.visibleClientPaths().some(path => /^client admin database units(?: |$)/.test(path)));
+    const alter = ui.app.commentFor(right.find(node => node.path === 'client admin database alter'), 'after').help;
+    assert.doesNotMatch(JSON.stringify(alter), /compute-unit|computational_units|compute_units|node1:19001/);
+    assert.match(alter.files[0].contents, /storage_units_to_add:/);
+  }
+});
+
+test('recursive chown help describes per-object updates and partial failure', async () => {
+  const ui = await loadApp();
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    const { right } = ui.app.trees();
+    const chown = ui.app.commentFor(right.find(node => node.path === 'client scheme permissions chown'), 'after').help;
+    assert.match(chown.options.join(' '), /отдельным запросом.*существующий public API.*транзакции нет.*сохранят нового владельца/);
+  }
 });
 
 test('both horizons render independent columns without a placeholder for client', async () => {

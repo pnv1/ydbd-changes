@@ -116,8 +116,15 @@
       "path": "admin database",
       "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "ydb admin database: list, options, status, create, alter, remove, units и quotas",
-      "reason": "Скрываем старые команды, когда для них появятся замены в общем клиенте. Число групп хранения меняет alter; для вычислительных узлов и квот есть команды units и quotas."
+      "replacement": "ydb admin database: list, options, status, create, alter, remove и quotas",
+      "reason": "Число групп хранения меняет alter, квоты — quotas set. Старую ветку units для вычислительных ресурсов скрываем без замены."
+    },
+    {
+      "path": "admin database * units",
+      "action": "hide-tree",
+      "decision": "accepted",
+      "replacement": "Нет",
+      "reason": "Команды устарели, известных пользователей нет. Скрываем из справки; старые вызовы работают с предупреждением в stderr. В YDB CLI их не переносим."
     },
     {
       "path": "admin database * pools add",

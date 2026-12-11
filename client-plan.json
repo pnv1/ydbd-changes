@@ -56,32 +56,12 @@
     {
       "path": "admin database alter",
       "kind": "add",
-      "reason": "Изменить число групп хранения: --add-storage-units ssd:2 добавит две группы SSD, --remove-storage-units ssd:1 уберёт одну. Это изменения количества, а не новый итог. Несколько изменений ресурсов или квот можно передать одним запросом."
+      "reason": "Изменить число групп хранения: --add-storage-units ssd:2 добавит две группы SSD, --remove-storage-units ssd:1 уберёт одну. Это изменения количества, а не новый итог. Изменения хранилища и квот можно передать одним запросом."
     },
     {
       "path": "admin database remove",
       "kind": "add",
       "reason": "Удалить базу вместе с её данными. Перед удалением предлагается запрашивать подтверждение."
-    },
-    {
-      "path": "admin database units add",
-      "kind": "add",
-      "reason": "Запросить для базы дополнительные вычислительные слоты указанного типа: --kind KIND --count N, при необходимости --zone ZONE."
-    },
-    {
-      "path": "admin database units remove",
-      "kind": "add",
-      "reason": "Уменьшить число запрошенных вычислительных слотов на N: --kind KIND --count N, при необходимости --zone ZONE."
-    },
-    {
-      "path": "admin database units register",
-      "kind": "add",
-      "reason": "Зарегистрировать уже выделенные узлы одним запросом, не запуская процессы. Один тип для всех: --kind c10m50 node1:19001 node1:19002. Разные типы: node1:19001:c10m50 node2:19001:c16m100. Порт обязателен для каждого адреса; формы не смешиваются."
-    },
-    {
-      "path": "admin database units deregister",
-      "kind": "add",
-      "reason": "Снять с учёта перечисленные адреса HOST:PORT одним запросом, не останавливая узлы."
     },
     {
       "path": "admin database quotas get",

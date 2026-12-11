@@ -75,7 +75,8 @@
   "client scheme permissions chown": {
     "usage": "ydb scheme permissions chown PATH USER [--recursive]",
     "options": [
-      "--recursive — сменить владельца также у потомков. Чтобы выводить обрабатываемые пути, используйте корневой ydb -v."
+      "--recursive — клиент обходит дерево и меняет владельца каждого объекта отдельным запросом через существующий public API. Общей транзакции нет: если один запрос завершится ошибкой, уже изменённые объекты сохранят нового владельца.",
+      "Чтобы выводить обрабатываемые пути, используйте корневой ydb -v."
     ],
     "examples": [
       "ydb scheme permissions chown /Root/sales alice --recursive"
@@ -311,11 +312,7 @@
     "usage": "ydb admin database alter [--database-path PATH] (опции изменения | --file FILE)",
     "options": [
       "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
-      "--add-storage-units KIND:COUNT, --remove-storage-units KIND:COUNT — добавить или убрать указанное число групп. Это изменение количества, а не новый итог.",
-      "--add-compute-units kind=…,zone=…,count=… — запросить вычислительные слоты.",
-      "--remove-compute-units kind=…,zone=…,count=… — уменьшить число запрошенных слотов.",
-      "--register-compute-unit host=…,port=…,kind=… — учесть уже выделенный узел.",
-      "--deregister-compute-unit host=…,port=… — снять узел с учёта. Ресурсные опции можно повторять; изменения отправляются одним запросом.",
+      "--add-storage-units KIND:COUNT, --remove-storage-units KIND:COUNT — добавить или убрать указанное число групп хранения. Опции можно повторять для разных видов хранилища; изменения отправляются одним запросом.",
       "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
       "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
       "--file FILE — вместо опций изменения прочитать YAML; «-» означает stdin. Путь к БД задаётся отдельно.",
@@ -341,7 +338,7 @@
         "contents": "storage_units_to_add:\n  - unit_kind: ssd\n    count: 1\ndatabase_quotas:\n  data_size_hard_quota: 107374182400"
       }
     ],
-    "inputNote": "Один запрос добавляет группу SSD и меняет верхний порог квоты. Неуказанный нижний порог сохраняется. Профиль orders задаёт целевую БД."
+    "inputNote": "В YAML можно задать изменения групп хранения и квот. Здесь один запрос добавляет группу SSD и меняет верхний порог квоты; неуказанный нижний порог сохраняется."
   },
   "client admin database remove": {
     "usage": "ydb admin database remove --database-path PATH",
@@ -354,72 +351,6 @@
     ],
     "before": [
       "ydbd admin database /Root/orders remove"
-    ]
-  },
-  "client admin database units add": {
-    "usage": "ydb admin database units add --kind KIND --count N [--zone ZONE] [--database-path PATH]",
-    "options": [
-      "--kind KIND — тип вычислительных ресурсов из database options.",
-      "--count N — на сколько увеличить число запрошенных слотов.",
-      "--zone ZONE — зона размещения.",
-      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
-      "--expected-generation N — применить изменение только к указанной версии настроек БД."
-    ],
-    "examples": [
-      "ydb -p orders admin database units add --kind compute --count 2 --zone zone-a"
-    ],
-    "before": [
-      "ydbd admin database /Root/orders units add zone-a:compute:2"
-    ]
-  },
-  "client admin database units remove": {
-    "usage": "ydb admin database units remove --kind KIND --count N [--zone ZONE] [--database-path PATH]",
-    "options": [
-      "--kind KIND — тип вычислительных ресурсов из database options.",
-      "--count N — на сколько уменьшить число запрошенных слотов.",
-      "--zone ZONE — зона размещения.",
-      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
-      "--expected-generation N — применить изменение только к указанной версии настроек БД."
-    ],
-    "examples": [
-      "ydb -p orders admin database units remove --kind compute --count 2 --zone zone-a"
-    ],
-    "before": [
-      "ydbd admin database /Root/orders units remove zone-a:compute:2"
-    ]
-  },
-  "client admin database units register": {
-    "usage": "ydb admin database units register [--database-path PATH] (--kind KIND HOST:PORT... | HOST:PORT:KIND...)",
-    "options": [
-      "--kind KIND — один тип для всех адресов; без этой опции тип обязателен у каждого адреса. У каждого узла свой порт; формы не смешиваются. Один запрос для всего списка, процессы не запускаются.",
-      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
-      "--expected-generation N — применить изменение только к указанной версии настроек БД."
-    ],
-    "examples": [
-      "ydb -p orders admin database units register --kind c10m50 node1:19001",
-      "ydb -p orders admin database units register --kind c10m50 node1:19001 node1:19002 node2:19003",
-      "ydb -p orders admin database units register node1:19001:c10m50 node1:19002:c16m100"
-    ],
-    "before": [
-      "ydbd admin database /Root/orders units register node1:19001:c10m50"
-    ]
-  },
-  "client admin database units deregister": {
-    "usage": "ydb admin database units deregister [--database-path PATH] HOST:PORT...",
-    "options": [
-      "HOST:PORT — один или несколько адресов без типа. Снять их с учёта, не останавливая процессы.",
-      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
-      "--expected-generation N — применить изменение только к указанной версии настроек БД."
-    ],
-    "examples": [
-      "ydb -p orders admin database units deregister node1:19001 node1:19002"
-    ],
-    "before": [
-      "ydbd admin database /Root/orders units deregister node1:19001 node1:19002"
     ]
   },
   "client admin database quotas get": {

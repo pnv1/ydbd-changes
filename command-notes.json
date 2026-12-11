@@ -26,8 +26,20 @@
       "targetText": "Есть потребители, в том числе NBS [Усенко]. config/configs нужны, пока остаются кластеры на V1; судьба произвольного console execute — отдельный открытый вопрос."
     },
     "admin database": {
-      "text": "Эти команды используются, в частности, при развёртывании on-prem. Все 11 команд уже вызывают публичный CmsService — тот же функционал предлагается предоставить в общем YDB CLI.",
-      "targetText": "Все 11 команд уже вызывают публичный CmsService; для них не нужны новые методы сервера. Для общего CLI нужны методы C++ SDK RemoveDatabase и DescribeDatabaseOptions, передача параметров и атрибутов в CreateDatabase и изменений ресурсов и квот в AlterDatabase."
+      "text": "При развёртывании on-prem используются создание и удаление БД, чтение состояния и изменение квот. Эти операции уже есть в публичном CmsService.",
+      "targetText": "Для общего CLI нужны методы C++ SDK RemoveDatabase и DescribeDatabaseOptions, передача параметров и атрибутов в CreateDatabase и изменений хранилища и квот в AlterDatabase."
+    },
+    "admin database * units add": {
+      "text": "Запрашивает дополнительные вычислительные слоты для БД."
+    },
+    "admin database * units remove": {
+      "text": "Уменьшает число запрошенных вычислительных слотов БД."
+    },
+    "admin database * units register": {
+      "text": "Регистрирует уже выделенные узлы по адресу и типу, не запуская процессы."
+    },
+    "admin database * units deregister": {
+      "text": "Снимает узлы с учёта по адресу, не останавливая процессы."
     },
     "admin debug": {
       "text": "Нужна только нескольким разработчикам из blobstorage. @alexvru дал добро на скрытие из --help."
