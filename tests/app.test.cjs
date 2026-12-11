@@ -629,6 +629,18 @@ test('discovery examples show that the flag only adds the responding node locati
   }
 });
 
+test('maintenance list shows outputs with and without the creator filter', async () => {
+  const ui = await loadApp();
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    ui.click('comment', mode + ':after:client admin cluster maintenance list');
+    const card = ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0];
+    assert.match(card, /ydbd cms request list --user ops/);
+    assert.match(card, /ydb admin cluster maintenance list<\/code><\/pre><div class="help-output"><span>stdout<\/span><pre><code>replace-disks-host-01\nmaint-nodes-42-57<\/code>/);
+    assert.match(card, /ydb admin cluster maintenance list --user ops@builtin<\/code><\/pre><div class="help-output"><span>stdout<\/span><pre><code>replace-disks-host-01<\/code>/);
+  }
+});
+
 test('Q4 lock help never advertises target-only switches or generic YAML creation', async () => {
   const ui = await loadApp();
   const lock = 'client admin cluster maintenance lock host';

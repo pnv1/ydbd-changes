@@ -126,7 +126,7 @@
     {
       "path": "admin cluster maintenance list",
       "kind": "add",
-      "reason": "Перечислить ID задач обслуживания."
+      "reason": "Перечислить ID задач обслуживания. С --user SID — только задачи указанного пользователя."
     },
     {
       "path": "admin cluster maintenance get",

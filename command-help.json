@@ -621,9 +621,13 @@
     ]
   },
   "client admin cluster maintenance list": {
-    "usage": "ydb admin cluster maintenance list",
+    "usage": "ydb admin cluster maintenance list [--user SID]",
+    "options": [
+      "--user SID после list — показать только задачи, созданные пользователем с этим SID. Без опции выводятся все задачи. Корневой --user до команды задаёт логин для подключения."
+    ],
     "examples": [
-      "ydb admin cluster maintenance list"
+      "ydb admin cluster maintenance list",
+      "ydb admin cluster maintenance list --user ops@builtin"
     ],
     "before": [
       "ydbd cms request list --user ops"
@@ -632,6 +636,10 @@
       {
         "command": "ydb admin cluster maintenance list",
         "stdout": "replace-disks-host-01\nmaint-nodes-42-57"
+      },
+      {
+        "command": "ydb admin cluster maintenance list --user ops@builtin",
+        "stdout": "replace-disks-host-01"
       }
     ]
   },
