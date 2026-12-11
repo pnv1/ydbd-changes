@@ -25,15 +25,20 @@
       "--show-discovery-location — дополнительно вывести локацию ноды, ответившей на запрос. Без флага прежний формат списка эндпоинтов сохраняется."
     ],
     "examples": [
-      "ydb -d /Root discovery list --show-discovery-location"
+      "ydb -p prod discovery list",
+      "ydb -p prod discovery list --show-discovery-location"
     ],
     "before": [
       "ydbd discovery list -d /Root"
     ],
     "results": [
       {
-        "command": "ydb -d /Root discovery list --show-discovery-location",
-        "stdout": "Discovery location: [1]\ngrpc://localhost:32136 [1] #table_service #discovery"
+        "command": "ydb -p prod discovery list",
+        "stdout": "grpcs://ydb-sas.example.net:2135 [sas] #table_service #discovery\ngrpcs://ydb-vla.example.net:2135 [vla] #table_service #discovery\ngrpcs://ydb-myt.example.net:2135 [myt] #table_service #discovery"
+      },
+      {
+        "command": "ydb -p prod discovery list --show-discovery-location",
+        "stdout": "Discovery location: [sas]\ngrpcs://ydb-sas.example.net:2135 [sas] #table_service #discovery\ngrpcs://ydb-vla.example.net:2135 [vla] #table_service #discovery\ngrpcs://ydb-myt.example.net:2135 [myt] #table_service #discovery"
       }
     ]
   },

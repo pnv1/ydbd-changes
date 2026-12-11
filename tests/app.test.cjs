@@ -616,6 +616,19 @@ test('cards show example outputs, YAML, and unchanged input formats', async () =
   }
 });
 
+test('discovery examples show that the flag only adds the responding node location', async () => {
+  const ui = await loadApp();
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    ui.click('comment', mode + ':after:client discovery list');
+    const card = ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0];
+    const outputs = [...card.matchAll(/<span>stdout<\/span><pre><code>([\s\S]*?)<\/code>/g)].map(match => match[1]);
+    assert.equal(outputs.length, 2);
+    assert.deepEqual([...outputs[0].matchAll(/\[([a-z]+)\]/g)].map(match => match[1]), ['sas', 'vla', 'myt']);
+    assert.equal(outputs[1], 'Discovery location: [sas]\n' + outputs[0]);
+  }
+});
+
 test('Q4 lock help never advertises target-only switches or generic YAML creation', async () => {
   const ui = await loadApp();
   const lock = 'client admin cluster maintenance lock host';
