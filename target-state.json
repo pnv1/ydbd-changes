@@ -135,6 +135,13 @@
       "reason": "Удаляем старую ветку только после подтверждения, что известных использований не осталось. В частности, проверяем старый режим rolling_restart с вызовом admin node . drain. До этого ветка скрыта из --help, но работает."
     },
     {
+      "path": "admin tablet # scheme-tx",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "Нет",
+      "reason": "Удаляем после проверки, что старых вызовов не осталось."
+    },
+    {
       "path": "admin blobstorage disk",
       "action": "move",
       "targetPath": "tools disk",

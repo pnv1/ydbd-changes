@@ -27,7 +27,6 @@
   "client admin node cordon": "https://st.yandex-team.ru/YDBAPPTEAM-2294",
   "client admin tablet restart": "https://st.yandex-team.ru/YDBAPPTEAM-2294",
   "client admin tablet execute": "https://st.yandex-team.ru/YDBAPPTEAM-2294",
-  "client admin tablet scheme-tx": "https://st.yandex-team.ru/YDBAPPTEAM-2294",
   "client admin database list": "https://st.yandex-team.ru/YDBAPPTEAM-2315",
   "client admin database options": "https://st.yandex-team.ru/YDBAPPTEAM-2315",
   "client admin database status": "https://st.yandex-team.ru/YDBAPPTEAM-2315",

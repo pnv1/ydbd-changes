@@ -515,6 +515,22 @@ test('Q4 hides the legacy admin node subtree before removal and keeps client nod
   assert.match(targetComment.reason, /известных использований не осталось/);
 });
 
+test('scheme-tx stays on the legacy side only, without a CLI replacement', async () => {
+  const ui = await loadApp();
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    const { left, right } = ui.app.trees();
+    const legacy = left.find(node => node.path === 'admin tablet # scheme-tx');
+    assert.ok(legacy);
+    const note = ui.app.commentFor(legacy, 'before');
+    assert.equal(note.action, mode === 'near-term' ? 'hide' : 'remove');
+    assert.equal(note.replacement, 'Нет');
+    assert.match(note.context, /TabletService\.ChangeTabletSchema/);
+    const tablet = right.find(node => node.path === 'client admin tablet');
+    assert.deepEqual(Array.from(tablet.children, child => child.name).sort(), ['execute', 'restart']);
+  }
+});
+
 test('Q4 distinguishes unchanged, new and modified commands in the embedded client', async () => {
   const ui = await loadApp();
   const { right } = ui.app.trees();

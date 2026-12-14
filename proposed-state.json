@@ -170,13 +170,13 @@
       "path": "admin tablet",
       "action": "hide-tree",
       "decision": "accepted",
-      "reason": "Скрываем ветку после переноса операций над одной таблеткой и drain. Активный fill остаётся вызываемым по старому пути, но в новый клиент не переносится."
+      "reason": "В YDB CLI переносим перезапуск таблетки, выполнение MiniKQL и drain ноды. Старые вызовы остаются доступны вне справки."
     },
     {
       "path": "admin tablet #",
       "action": "hide-tree",
       "decision": "accepted",
-      "reason": "Убираем группу из справки после появления всех трёх операций над таблеткой в ydb admin tablet."
+      "reason": "В ydb admin tablet добавляем restart и execute."
     },
     {
       "path": "admin tablet # execute",
@@ -196,8 +196,8 @@
       "path": "admin tablet # scheme-tx",
       "action": "hide",
       "decision": "accepted",
-      "replacement": "ydb admin tablet scheme-tx ID",
-      "reason": "Изменение схемы отдельной таблетки доступно через TabletService.ChangeTabletSchema."
+      "replacement": "Нет",
+      "reason": "Скрываем из справки, но старый вызов продолжает работать."
     },
     {
       "path": "admin tablet drain",

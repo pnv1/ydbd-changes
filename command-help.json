@@ -531,22 +531,6 @@
     ],
     "inputNote": "Формат не меняется: тот же текст программы MiniKQL, что для старого ydbd admin tablet ID execute. В новом CLI его можно передать явно через --program или прочитать из файла через --file."
   },
-  "client admin tablet scheme-tx": {
-    "usage": "ydb admin tablet scheme-tx TABLET_ID (--changes JSON | --file PATH) [--dry-run] [--print-schema]",
-    "options": [
-      "--changes JSON — изменения схемы локальной БД таблетки.",
-      "--file PATH — прочитать изменения в JSON из файла вместо --changes.",
-      "--dry-run — проверить изменения без применения.",
-      "--print-schema — вывести результирующую схему."
-    ],
-    "examples": [
-      "ydb admin tablet scheme-tx 123 --file changes.json --dry-run --print-schema"
-    ],
-    "before": [
-      "ydbd admin tablet 123 scheme-tx \"$(cat changes.json)\" --dry-run --print-schema"
-    ],
-    "inputNote": "Формат не меняется: тот же JSON, который раньше передавали позиционным аргументом в ydbd admin tablet ID scheme-tx. В новом CLI его можно передать через --changes или прочитать из файла через --file."
-  },
   "client admin cluster reassign-tablets": {
     "usage": "ydb admin cluster reassign-tablets [--storage-pool NAME] [--group-id ID] [опции]",
     "options": [

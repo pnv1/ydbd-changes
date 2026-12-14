@@ -66,7 +66,7 @@
       "text": "Перезапуск таблетки доступен в UI и через публичный TabletService.RestartTablet."
     },
     "admin tablet # scheme-tx": {
-      "text": "DDL: изменение схемы конкретной таблетки."
+      "text": "DDL: изменение схемы конкретной таблетки. Известных сценариев использования нет, поэтому команду в YDB CLI не добавляем. В public API уже есть TabletService.ChangeTabletSchema."
     },
     "admin tablet drain": {
       "text": "Аргумент — ID ноды, а не таблетки. Оба старых пути drain выполняют один и тот же Hive.DrainNode. В public API переселение с ноды задаётся как DrainAction в задаче обслуживания."
