@@ -49,19 +49,34 @@
       "reason": "Показать состояние базы, запрошенные и выделенные ресурсы, а также проблемы с их выделением."
     },
     {
-      "path": "admin database create",
+      "path": "admin database create dedicated",
       "kind": "add",
-      "reason": "Создать базу. Ресурсы и параметры задаются опциями или файлом, например: admin database create --database-path /Root/orders --storage-units ssd:1."
+      "reason": "Создать БД с собственными ресурсами."
     },
     {
-      "path": "admin database alter",
+      "path": "admin database create shared",
       "kind": "add",
-      "reason": "Изменить число групп хранения: --add-storage-units ssd:2 добавит две группы SSD, --remove-storage-units ssd:1 уберёт одну. Это изменения количества, а не новый итог. Изменения хранилища и квот можно передать одним запросом."
+      "reason": "Создать БД, ресурсы которой смогут использовать serverless-БД."
+    },
+    {
+      "path": "admin database create serverless",
+      "kind": "add",
+      "reason": "Создать БД на ресурсах существующей shared-БД."
     },
     {
       "path": "admin database remove",
       "kind": "add",
       "reason": "Удалить базу вместе с её данными. Перед удалением предлагается запрашивать подтверждение."
+    },
+    {
+      "path": "admin database storage-units add",
+      "kind": "add",
+      "reason": "Добавить группы хранения. Если было 5 групп SSD, после добавления ssd:2 станет 7."
+    },
+    {
+      "path": "admin database storage-units remove",
+      "kind": "add",
+      "reason": "Уменьшить число групп хранения. Если было 7 групп SSD, после удаления ssd:1 останется 6."
     },
     {
       "path": "admin database quotas get",

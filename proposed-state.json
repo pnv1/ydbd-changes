@@ -116,8 +116,15 @@
       "path": "admin database",
       "action": "hide-tree",
       "decision": "accepted",
-      "replacement": "ydb admin database: list, options, status, create, alter, remove и quotas",
-      "reason": "Число групп хранения меняет alter, квоты — quotas set. Старую ветку units для вычислительных ресурсов скрываем без замены."
+      "replacement": "ydb admin database: list, options, status, create, remove, storage-units и quotas",
+      "reason": "Для создания БД выбираем тип: dedicated, shared или serverless. Число групп хранения меняют storage-units add и remove, квоты — quotas set. Старую ветку units для вычислительных ресурсов скрываем без замены."
+    },
+    {
+      "path": "admin database * create",
+      "action": "hide",
+      "decision": "accepted",
+      "replacement": "ydb admin database create dedicated | shared | serverless",
+      "reason": "Без флагов типа БД используйте dedicated, вместо --shared и --serverless — одноимённые подкоманды."
     },
     {
       "path": "admin database * units",
@@ -130,7 +137,7 @@
       "path": "admin database * pools add",
       "action": "hide",
       "decision": "accepted",
-      "replacement": "ydb admin database alter --database-path PATH --add-storage-units KIND:COUNT",
+      "replacement": "ydb admin database storage-units add --database-path PATH KIND:COUNT ...",
       "reason": "Старая команда добавляет группы хранения выбранного типа, а не заданное число пулов. В новом клиенте отдельной ветки pools нет."
     },
     {

@@ -540,7 +540,7 @@ test('Q4 distinguishes unchanged, new and modified commands in the embedded clie
     assert.equal(ui.app.commentFor(node, 'after').reason, change.reason, path);
     if (change.label) assert.equal(node.badge, change.label);
   }
-  for (const path of ['scheme cp', 'admin node drain', 'admin tablet execute', 'admin database alter',
+  for (const path of ['scheme cp', 'admin node drain', 'admin tablet execute', 'admin database storage-units add',
     ...['host', 'node', 'pdisk'].map(scope => 'admin cluster maintenance lock ' + scope)]) {
     assert.equal(ui.app.rowType(clientNode(path), 'after'), 'added', path);
   }
@@ -598,11 +598,11 @@ test('every proposed command leaf has reachable, escaped help with usage and exa
   assert.doesNotMatch(unsafe.diff.innerHTML, /<img|<svg/);
 });
 
-test('cards show example outputs, YAML, and unchanged input formats', async () => {
+test('cards show examples, outputs and unchanged input formats', async () => {
   const ui = await loadApp();
   for (const [command, contents] of [
-    ['client admin database create', /create\.yaml[\s\S]*resources:[\s\S]*unit_kind: ssd/],
-    ['client admin database alter', /alter\.yaml[\s\S]*storage_units_to_add:[\s\S]*database_quotas:/],
+    ['client admin database create dedicated', /create ssd:2 hdd:3[\s\S]*create dedicated .*--storage-units ssd:2 --storage-units hdd:3/],
+    ['client admin database storage-units add', /pools add ssd:2[\s\S]*storage-units add ssd:2/],
     ['client admin database quotas get', /<span>stdout<\/span><pre><code>107374182400<\/code>/],
     ['client admin node drain', /<span>stderr<\/span><pre><code>To allow tablet placement[\s\S]*maintenance drop maint-42/],
     ['client admin tablet execute', /Формат не меняется: тот же текст программы MiniKQL/],
@@ -699,20 +699,32 @@ test('target-only features never leak into any Q4 card, including the legacy sid
   }
 });
 
-test('database storage goes through alter; the old pools add stays on the left', async () => {
+test('both horizons split database creation by type and take storage deltas as KIND:COUNT', async () => {
   const ui = await loadApp();
-  const { left, right } = ui.app.trees();
-  const old = left.find(node => node.path === 'admin database * pools add');
-  assert.ok(old);
-  assert.match(ui.app.commentFor(old, 'before').replacement, /alter --database-path PATH --add-storage-units KIND:COUNT/);
-  const prefix = 'client admin database ';
-  assert.ok(!right.some(node => node.path === prefix + 'pools'));
-  const alter = right.find(node => node.path === prefix + 'alter');
-  const reason = ui.app.commentFor(alter, 'after').reason;
-  assert.match(reason, /--add-storage-units/);
-  assert.match(reason, /--remove-storage-units/);
-  for (const suffix of ['options', 'status', 'quotas get', 'quotas set'])
-    assert.ok(right.some(node => node.path === prefix + suffix), suffix);
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    const { left, right } = ui.app.trees();
+    const db = suffix => right.find(n => n.path === 'client admin database ' + suffix);
+    const old = suffix => left.find(n => n.path === 'admin database * ' + suffix);
+    assert.match(ui.app.commentFor(old('pools add'), 'before').replacement, /storage-units add .*KIND:COUNT/);
+    assert.match(ui.app.commentFor(old('create'), 'before').replacement, /dedicated.*shared.*serverless/);
+    for (const suffix of ['options', 'status', 'quotas get', 'quotas set']) assert.ok(db(suffix), suffix);
+    for (const suffix of ['pools', 'alter']) assert.equal(db(suffix), undefined);
+    assert.deepEqual(Array.from(db('create').children, child => child.name), ['dedicated', 'shared', 'serverless']);
+    for (const type of ['dedicated', 'shared', 'serverless']) {
+      const help = ui.app.commentFor(db('create ' + type), 'after').help;
+      assert.equal(help.usage.includes('--storage-units KIND:COUNT'), type !== 'serverless');
+      assert.equal(help.usage.includes('--shared-database-path SHARED_PATH'), type === 'serverless');
+      assert.equal(help.options.some(option => option.startsWith('--no-tx')), type === 'dedicated');
+      assert.doesNotMatch(JSON.stringify(help), /--file|\.yaml|--serverless-from/);
+    }
+    for (const action of ['add', 'remove']) {
+      const help = ui.app.commentFor(db('storage-units ' + action), 'after').help;
+      assert.match(help.usage, /KIND:COUNT \.\.\./);
+      assert.ok(help.examples.some(line => /ssd:\d+ hdd:\d+/.test(line)));
+      assert.doesNotMatch(JSON.stringify(help), /--kind|--count|--file|--(add|remove)-storage-units/);
+    }
+  }
 });
 
 test('both horizons retire legacy compute-unit commands without a CLI or YAML replacement', async () => {
@@ -731,9 +743,8 @@ test('both horizons retire legacy compute-unit commands without a CLI or YAML re
       assert.equal(ui.app.commentFor(leaf, 'before').action, policy.action);
     }
     assert.ok(!ui.app.visibleClientPaths().some(path => /^client admin database units(?: |$)/.test(path)));
-    const alter = ui.app.commentFor(right.find(node => node.path === 'client admin database alter'), 'after').help;
-    assert.doesNotMatch(JSON.stringify(alter), /compute-unit|computational_units|compute_units|node1:19001/);
-    assert.match(alter.files[0].contents, /storage_units_to_add:/);
+    for (const node of right.filter(n => /^client admin database (create|storage-units) /.test(n.path)))
+      assert.doesNotMatch(JSON.stringify(ui.app.commentFor(node, 'after').help), /compute-unit|computational_units|compute_units|node1:19001/);
   }
 });
 

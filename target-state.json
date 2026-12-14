@@ -108,6 +108,20 @@
       "reason": "Клиентские операции доступны через общий CLI. Остальные команды выводим из эксплуатации по мере появления замены или отказа от сценария; скрытые admin и соответствующие команды временного tools admin удаляем вместе."
     },
     {
+      "path": "admin database * create",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb admin database create dedicated | shared | serverless",
+      "reason": "Без флагов типа БД используйте dedicated, вместо --shared и --serverless — одноимённые подкоманды."
+    },
+    {
+      "path": "admin database * pools add",
+      "action": "remove",
+      "decision": "accepted",
+      "replacement": "ydb admin database storage-units add --database-path PATH KIND:COUNT ...",
+      "reason": "Для уменьшения числа групп хранения есть отдельная команда storage-units remove."
+    },
+    {
       "path": "admin database * units",
       "action": "remove-tree",
       "decision": "accepted",

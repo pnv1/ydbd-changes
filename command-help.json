@@ -65,9 +65,11 @@
     ]
   },
   "client scheme rm": {
-    "usage": "ydb scheme rm PATH [-r]",
+    "usage": "ydb scheme rm PATH [-r] [-f | -i | -I] [--in-flight N]",
     "options": [
-      "-r — удалить дерево поддерживаемых объектов. Без флага удаляется один объект, не каталог. Для пустого каталога остаётся scheme rmdir; удаление БД — отдельная операция."
+      "-r, --recursive — удалить дерево поддерживаемых объектов. Без флага удаляется один объект, не каталог. Для пустого каталога остаётся scheme rmdir; удаление БД — отдельная операция.",
+      "-I — спросить подтверждение один раз (по умолчанию), -i — перед каждым удалением, -f, --force — без подтверждения.",
+      "--in-flight N — максимальное число одновременных удалений с -r. С -i объекты удаляются по одному."
     ],
     "examples": [
       "ydb scheme rm orders-copy",
@@ -278,72 +280,94 @@
       }
     ]
   },
-  "client admin database create": {
-    "usage": "ydb admin database create --database-path PATH [опции создания | --file FILE]",
+  "client admin database create dedicated": {
+    "usage": "ydb admin database create dedicated --database-path PATH --storage-units KIND:COUNT [опции]",
     "options": [
-      "--database-path PATH — обязательный абсолютный путь к БД.",
-      "--storage-units KIND:COUNT — число групп указанного вида; можно повторять для разных видов.",
+      "--database-path PATH — обязательный абсолютный путь к создаваемой БД.",
+      "--storage-units KIND:COUNT — обязательная опция. Укажите тип и число групп хранения. Для нескольких типов повторите опцию.",
+      "--no-tx — не запускать сервисы обработки транзакций.",
       "--attribute KEY=VALUE — атрибут создаваемой БД; можно повторять.",
-      "--shared — создать БД с общими ресурсами.",
-      "--serverless-from SHARED_PATH — создать serverless-БД на ресурсах существующей shared-БД; альтернатива --shared.",
-      "--no-tx — не инициализировать сервисы обработки транзакций; только для обычной БД.",
       "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
       "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
-      "--file FILE — вместо опций изменения прочитать YAML; «-» означает stdin. Путь к БД задаётся отдельно.",
       "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
       "Команда ждёт завершения операции создания, а не запуска вычислительных нод."
     ],
     "examples": [
-      "ydb -p prod-root admin database create --database-path /Root/orders --storage-units ssd:5",
-      "ydb -p prod-root admin database create --database-path /Root/orders --file create.yaml"
+      "ydb -p prod-root admin database create dedicated --database-path /Root/orders --storage-units ssd:5",
+      "ydb -p prod-root admin database create dedicated --database-path /Root/reports --storage-units ssd:2 --storage-units hdd:3"
     ],
     "before": [
-      "ydbd admin database /Root/orders create ssd:5"
-    ],
-    "results": [
-      {
-        "command": "ydb -p prod-root admin database create --database-path /Root/orders --file create.yaml"
-      }
-    ],
-    "files": [
-      {
-        "name": "create.yaml",
-        "contents": "resources:\n  storage_units:\n    - unit_kind: ssd\n      count: 5"
-      }
-    ],
-    "inputNote": "YAML заменяет опции создания: этот файл эквивалентен --storage-units ssd:5. Путь к БД задаётся отдельно через --database-path."
+      "ydbd admin database /Root/orders create ssd:5",
+      "ydbd admin database /Root/reports create ssd:2 hdd:3"
+    ]
   },
-  "client admin database alter": {
-    "usage": "ydb admin database alter [--database-path PATH] (опции изменения | --file FILE)",
+  "client admin database create shared": {
+    "usage": "ydb admin database create shared --database-path PATH --storage-units KIND:COUNT [опции]",
     "options": [
-      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
-      "--add-storage-units KIND:COUNT, --remove-storage-units KIND:COUNT — добавить или убрать указанное число групп хранения. Опции можно повторять для разных видов хранилища; изменения отправляются одним запросом.",
+      "--database-path PATH — обязательный абсолютный путь к создаваемой БД.",
+      "--storage-units KIND:COUNT — обязательная опция. Укажите тип и число групп хранения. Для нескольких типов повторите опцию.",
+      "--attribute KEY=VALUE — атрибут создаваемой БД; можно повторять.",
       "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
       "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
-      "--file FILE — вместо опций изменения прочитать YAML; «-» означает stdin. Путь к БД задаётся отдельно.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "Команда ждёт завершения операции создания, а не запуска вычислительных нод."
+    ],
+    "examples": [
+      "ydb -p prod-root admin database create shared --database-path /Root/shared --storage-units ssd:10"
+    ],
+    "before": [
+      "ydbd admin database /Root/shared create --shared ssd:10"
+    ]
+  },
+  "client admin database create serverless": {
+    "usage": "ydb admin database create serverless --database-path PATH --shared-database-path SHARED_PATH [опции]",
+    "options": [
+      "--database-path PATH — обязательный абсолютный путь к создаваемой БД.",
+      "--shared-database-path SHARED_PATH — обязательный путь к работающей shared-БД. Собственные группы хранения для serverless-БД не задаются.",
+      "--attribute KEY=VALUE — атрибут создаваемой БД; можно повторять.",
+      "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
+      "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "Команда ждёт завершения операции создания, а не запуска вычислительных нод."
+    ],
+    "examples": [
+      "ydb -p prod-root admin database create serverless --database-path /Root/analytics --shared-database-path /Root/shared"
+    ],
+    "before": [
+      "ydbd admin database /Root/analytics create --serverless /Root/shared"
+    ]
+  },
+  "client admin database storage-units add": {
+    "usage": "ydb admin database storage-units add [--database-path PATH] KIND:COUNT ...",
+    "options": [
+      "KIND:COUNT — тип и число добавляемых групп. Несколько типов через пробел передаются одним запросом.",
+      "Для shared-БД можно увеличить только существующий пул. У serverless-БД своих групп нет.",
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
       "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
       "--expected-generation N — применить изменение только к указанной версии настроек БД."
     ],
     "examples": [
-      "ydb -p orders admin database alter --add-storage-units ssd:2",
-      "ydb -p orders admin database alter --remove-storage-units ssd:1",
-      "ydb -p orders admin database alter --add-storage-units ssd:1 --data-size-hard-quota 107374182400"
+      "ydb -p orders admin database storage-units add ssd:2",
+      "ydb -p prod-root admin database storage-units add --database-path /Root/reports ssd:2 hdd:1"
     ],
     "before": [
-      "ydbd admin database /Root/orders pools add ssd:2"
+      "ydbd admin database /Root/orders pools add ssd:2",
+      "ydbd admin database /Root/reports pools add ssd:2 hdd:1"
+    ]
+  },
+  "client admin database storage-units remove": {
+    "usage": "ydb admin database storage-units remove [--database-path PATH] KIND:COUNT ...",
+    "options": [
+      "KIND:COUNT — тип и число удаляемых групп. Несколько типов через пробел передаются одним запросом.",
+      "Только для dedicated-БД. В каждом пуле должна остаться хотя бы одна группа.",
+      "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
+      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "--expected-generation N — применить изменение только к указанной версии настроек БД."
     ],
-    "results": [
-      {
-        "command": "ydb -p orders admin database alter --file alter.yaml"
-      }
-    ],
-    "files": [
-      {
-        "name": "alter.yaml",
-        "contents": "storage_units_to_add:\n  - unit_kind: ssd\n    count: 1\ndatabase_quotas:\n  data_size_hard_quota: 107374182400"
-      }
-    ],
-    "inputNote": "В YAML можно задать изменения групп хранения и квот. Здесь один запрос добавляет группу SSD и меняет верхний порог квоты; неуказанный нижний порог сохраняется."
+    "examples": [
+      "ydb -p orders admin database storage-units remove ssd:1",
+      "ydb -p prod-root admin database storage-units remove --database-path /Root/reports ssd:1 hdd:2"
+    ]
   },
   "client admin database remove": {
     "usage": "ydb admin database remove --database-path PATH",
