@@ -437,21 +437,32 @@
     ]
   },
   "client admin node list": {
-    "usage": "ydb admin node list [--host HOST]",
+    "usage": "ydb admin node list [--host HOST] [--type TYPE]",
     "options": [
-      "--host HOST — показать все ноды на этом хосте. Без фильтра — все ноды кластера, известные CMS."
+      "--host HOST — показать ноды указанного хоста.",
+      "--type TYPE — storage (статические ноды) или dynamic (динамические ноды). Можно сочетать с --host.",
+      "Без фильтров выводятся все ноды кластера, известные CMS."
     ],
     "examples": [
       "ydb admin node list",
-      "ydb admin node list --host host-a"
+      "ydb admin node list --host host-01",
+      "ydb admin node list --host host-01 --type storage"
     ],
     "before": [
       "ydbd admin node host-a"
     ],
     "results": [
       {
-        "command": "ydb admin node list --host host-a",
-        "stdout": "NODE ID  HOST    PORT  STATE\n42       host-a  2135  UP"
+        "command": "ydb admin node list",
+        "stdout": "NODE ID  HOST     PORT  STATE  TYPE\n42       host-a   2135  UP     storage\n51       host-01  2135  UP     storage\n57       host-01  2136  UP     dynamic"
+      },
+      {
+        "command": "ydb admin node list --host host-01",
+        "stdout": "NODE ID  HOST     PORT  STATE  TYPE\n51       host-01  2135  UP     storage\n57       host-01  2136  UP     dynamic"
+      },
+      {
+        "command": "ydb admin node list --host host-01 --type storage",
+        "stdout": "NODE ID  HOST     PORT  STATE  TYPE\n51       host-01  2135  UP     storage"
       }
     ]
   },
@@ -469,20 +480,20 @@
     "results": [
       {
         "command": "ydb admin node get 42",
-        "stdout": "NODE ID  HOST    PORT  STATE\n42       host-a  2135  UP"
+        "stdout": "NODE ID  HOST    PORT  STATE  TYPE\n42       host-a  2135  UP     storage"
       }
     ]
   },
   "client admin node drain": {
-    "usage": "ydb admin node drain (NODE_ID | --host HOST) [--task-id ID] [--wait]",
+    "usage": "ydb admin node drain (NODE_ID | --host HOST) [--wait]",
     "options": [
       "--host HOST — определить ID единственной ноды на хосте. Если нод нет или несколько, задача не создаётся.",
-      "--task-id ID — задать ID задачи обслуживания. CLI выведет ID и команду для её отмены.",
-      "--wait — дождаться переселения таблеток; без флага возвращается ID созданной задачи. Это не разрешение выключить хост."
+      "--wait — дождаться окончания попытки переселения. Часть таблеток может остаться на ноде.",
+      "CLI выводит ID задачи и команду для снятия запрета на размещение."
     ],
     "examples": [
       "ydb admin node drain 42 --wait",
-      "ydb -p prod admin node drain --host host-a --task-id maint-42 --wait"
+      "ydb -p prod admin node drain --host host-a --wait"
     ],
     "before": [
       "ydbd admin node 42 drain",
@@ -490,23 +501,23 @@
     ],
     "results": [
       {
-        "command": "ydb -p prod admin node drain --host host-a --task-id maint-42 --wait",
+        "command": "ydb -p prod admin node drain --host host-a --wait",
         "stdout": "maint-42",
-        "stderr": "To allow tablet placement on node 42 again, run: ydb -p prod admin cluster maintenance drop maint-42"
+        "stderr": "To allow tablet placement on node 42 again, run: ydb -p prod admin cluster maintenance drop maint-42\nWarning: The drain attempt finished. Some tablets may still be running on node 42."
       }
     ]
   },
   "client admin node cordon": {
-    "usage": "ydb admin node cordon NODE_ID [--task-id ID]",
+    "usage": "ydb admin node cordon NODE_ID",
     "options": [
-      "--task-id ID — имя задачи, запрещающей размещение новых таблеток. Уже работающие таблетки не переносятся; drop этой задачи снова разрешает размещение."
+      "NODE_ID — ID ноды. CLI выводит ID созданной задачи и команду для снятия запрета на размещение."
     ],
     "examples": [
-      "ydb admin node cordon 42 --task-id maint-42"
+      "ydb admin node cordon 42"
     ],
     "results": [
       {
-        "command": "ydb admin node cordon 42 --task-id maint-42",
+        "command": "ydb admin node cordon 42",
         "stdout": "maint-42",
         "stderr": "To allow tablet placement on node 42 again, run: ydb admin cluster maintenance drop maint-42"
       }
@@ -565,85 +576,106 @@
     ]
   },
   "client admin cluster maintenance lock host": {
-    "usage": "ydb admin cluster maintenance lock host HOST... --duration TIME [--task-id ID] [--independent] [--wait [--wait-timeout TIME]]",
-    "targetUsage": "ydb admin cluster maintenance lock host HOST... --duration TIME [--task-id ID] [--independent] [--wait [--wait-timeout TIME]] [--evict-vdisks]",
+    "usage": "ydb admin cluster maintenance lock host HOST... [--node-type TYPE] --duration TIME [--require-all] [--dry-run] [--priority N] [--availability-mode MODE] [--reason TEXT]",
+    "targetUsage": "ydb admin cluster maintenance lock host HOST... [--node-type TYPE] --duration TIME [--require-all] [--dry-run] [--priority N] [--availability-mode MODE] [--reason TEXT] [--evict-vdisks]",
     "options": [
-      "--duration TIME — длительность работ (например, 1h), не срок ожидания разрешения.",
-      "--task-id ID — указать своё имя задачи. Если не задано, CLI сгенерирует уникальное имя и выведет его.",
-      "--independent — аналог старого --allow-partial: разрешения выдаются независимо в одной задаче. По умолчанию все цели разрешаются вместе; для нескольких целей нужна серверная поддержка составной группы.",
-      "--wait — повторять refresh до выдачи разрешения. Без флага PENDING означает, что задача сохранена, но работы начинать нельзя. Для нескольких целей --independent не совмещается с --wait.",
-      "--wait-timeout TIME — ограничить ожидание с --wait. По тайм-ауту задача не удаляется."
+      "--node-type TYPE — выбрать только статические (storage) или динамические (dynamic) ноды на указанных хостах. CLI найдёт и покажет ID нод. Без фильтра запрашивается разрешение на хост целиком.",
+      "--duration TIME — длительность работ (например, 30m или 1h), а не время ожидания разрешения.",
+      "--require-all — получить разрешения на все цели одновременно или ни на одну. Нужна поддержка составной группы на сервере. По умолчанию разрешения выдаются независимо в одной задаче, как с --allow-partial в ydbd cms.",
+      "--dry-run — проверить возможность обслуживания. Даже PERFORMED в этом режиме не даёт разрешения на работы.",
+      "--priority N — приоритет от -100 до 100, по умолчанию 0. Чем меньше число, тем выше приоритет.",
+      "--availability-mode MODE — strong (по умолчанию), weak, smart (от strong к weak) или force. В режиме force пропускаются проверки групп хранения и State Storage, что может привести к недоступности данных.",
+      "--reason TEXT — причина обслуживания, до 128 байт.",
+      "Без --dry-run CLI создаёт задачу и выводит её ID. PERFORMED — разрешение выдано. При PENDING начинать работы нельзя; повторите попытку через refresh TASK."
     ],
     "examples": [
-      "ydb admin cluster maintenance lock host host-01 --duration 1h --wait --wait-timeout 10m",
-      "ydb admin cluster maintenance lock host host-01 host-02 --duration 1h --independent"
+      "ydb admin cluster maintenance lock host host-01 --duration 1h",
+      "ydb admin cluster maintenance lock host host-01 host-02 --duration 1h",
+      "ydb admin cluster maintenance lock host host-01 host-02 --duration 1h --require-all",
+      "ydb admin cluster maintenance lock host host-01 --node-type storage --duration 1h",
+      "ydb admin cluster maintenance lock host host-01 --duration 1h --dry-run"
     ],
     "before": [
       "ydbd cms request restart host --user ops --duration 60 --schedule host-01",
-      "ydbd cms request restart host --user ops --duration 60 --schedule --allow-partial host-01 host-02"
+      "ydbd cms request restart host --user ops --duration 60 --schedule --allow-partial host-01 host-02",
+      "ydbd cms request restart service --user ops --host host-01 --duration 60 --schedule storage"
     ],
     "targetOptions": [
       "--evict-vdisks — перед выдачей разрешения перенести VDisk с хоста. Требуется расширение MaintenanceService; обычные проверки безопасности сохраняются."
     ],
     "targetExamples": [
-      "ydb admin cluster maintenance lock host host-01 --duration 1h --evict-vdisks --wait"
+      "ydb admin cluster maintenance lock host host-01 --duration 1h --evict-vdisks"
     ],
     "results": [
       {
-        "command": "ydb admin cluster maintenance lock host host-01 --duration 1h --wait --wait-timeout 10m",
-        "stdout": "Task: maint-host-01\nACTION ID  ACTION  TARGET        STATE\nperm-21    lock    host host-01  PERFORMED"
+        "command": "ydb admin cluster maintenance lock host host-01 host-02 --duration 1h",
+        "stdout": "Task: maint-123\nACTION ID  ACTION  TARGET        STATE      DEADLINE              REASON                        DETAILS\nperm-21    lock    host host-01  PERFORMED  2026-12-21T15:30:00Z\n-          lock    host host-02  PENDING                          DISABLED_NODES_LIMIT_REACHED"
+      },
+      {
+        "command": "ydb admin cluster maintenance lock host host-01 --node-type storage --duration 1h",
+        "stdout": "Task: maint-234\nACTION ID  ACTION  TARGET   STATE      DEADLINE              REASON  DETAILS\nperm-28    lock    node 51  PERFORMED  2026-12-21T15:30:00Z"
+      },
+      {
+        "command": "ydb admin cluster maintenance lock host host-01 --duration 1h --dry-run",
+        "stdout": "Dry run: no task was created and no permissions were granted.\nACTION ID  ACTION  TARGET        STATE      DEADLINE  REASON  DETAILS\n-          lock    host host-01  PERFORMED"
       }
     ]
   },
   "client admin cluster maintenance lock node": {
-    "usage": "ydb admin cluster maintenance lock node NODE_ID... --duration TIME [--task-id ID] [--independent] [--wait [--wait-timeout TIME]]",
+    "usage": "ydb admin cluster maintenance lock node NODE_ID... --duration TIME [--require-all] [--dry-run] [--priority N] [--availability-mode MODE] [--reason TEXT]",
     "options": [
-      "--duration TIME — длительность работ (например, 1h), не срок ожидания разрешения.",
-      "--task-id ID — указать своё имя задачи. Если не задано, CLI сгенерирует уникальное имя и выведет его.",
-      "--independent — аналог старого --allow-partial: разрешения выдаются независимо в одной задаче. По умолчанию все цели разрешаются вместе; для нескольких целей нужна серверная поддержка составной группы.",
-      "--wait — повторять refresh до выдачи разрешения. Без флага PENDING означает, что задача сохранена, но работы начинать нельзя. Для нескольких целей --independent не совмещается с --wait.",
-      "--wait-timeout TIME — ограничить ожидание с --wait. По тайм-ауту задача не удаляется."
+      "--duration TIME — длительность работ (например, 30m или 1h), а не время ожидания разрешения.",
+      "--require-all — получить разрешения на все цели одновременно или ни на одну. Нужна поддержка составной группы на сервере. По умолчанию разрешения выдаются независимо в одной задаче, как с --allow-partial в ydbd cms.",
+      "--dry-run — проверить возможность обслуживания. Даже PERFORMED в этом режиме не даёт разрешения на работы.",
+      "--priority N — приоритет от -100 до 100, по умолчанию 0. Чем меньше число, тем выше приоритет.",
+      "--availability-mode MODE — strong (по умолчанию), weak, smart (от strong к weak) или force. В режиме force пропускаются проверки групп хранения и State Storage, что может привести к недоступности данных.",
+      "--reason TEXT — причина обслуживания, до 128 байт.",
+      "Без --dry-run CLI создаёт задачу и выводит её ID. PERFORMED — разрешение выдано. При PENDING начинать работы нельзя; повторите попытку через refresh TASK."
     ],
     "examples": [
-      "ydb admin cluster maintenance lock node 42 57 --duration 30m --independent"
+      "ydb admin cluster maintenance lock node 42 57 --duration 30m",
+      "ydb admin cluster maintenance lock node 42 --duration 30m --priority 10 --availability-mode strong --reason \"OS upgrade\""
     ],
     "before": [
       "ydbd cms request restart host --user ops --duration 30 --schedule --allow-partial 42 57"
     ],
     "results": [
       {
-        "command": "ydb admin cluster maintenance lock node 42 57 --duration 30m --independent",
-        "stdout": "Task: maint-nodes-42-57\nACTION ID  ACTION  TARGET   STATE\nperm-22    lock    node 42  PERFORMED\n-          lock    node 57  PENDING"
+        "command": "ydb admin cluster maintenance lock node 42 57 --duration 30m",
+        "stdout": "Task: maint-456\nACTION ID  ACTION  TARGET   STATE      DEADLINE              REASON  DETAILS\nperm-22    lock    node 42  PERFORMED  2026-12-21T16:00:00Z\nperm-23    lock    node 57  PERFORMED  2026-12-21T16:00:00Z"
       }
     ]
   },
   "client admin cluster maintenance lock pdisk": {
-    "usage": "ydb admin cluster maintenance lock pdisk --host HOST PATH... --duration TIME [--task-id ID] [--independent] [--wait [--wait-timeout TIME]]",
+    "usage": "ydb admin cluster maintenance lock pdisk --host HOST PATH... --duration TIME [--require-all] [--dry-run] [--priority N] [--availability-mode MODE] [--reason TEXT]",
     "options": [
       "--host HOST — имя одного хоста; укажите на нём пути к одному или нескольким физическим дискам.",
-      "--duration TIME — длительность работ (например, 1h), не срок ожидания разрешения.",
-      "--task-id ID — указать своё имя задачи. Если не задано, CLI сгенерирует уникальное имя и выведет его.",
-      "--independent — аналог старого --allow-partial: разрешения выдаются независимо в одной задаче. По умолчанию все цели разрешаются вместе; для нескольких целей нужна серверная поддержка составной группы.",
-      "--wait — повторять refresh до выдачи разрешения. Без флага PENDING означает, что задача сохранена, но работы начинать нельзя. Для нескольких целей --independent не совмещается с --wait.",
-      "--wait-timeout TIME — ограничить ожидание с --wait. По тайм-ауту задача не удаляется."
+      "--duration TIME — длительность работ (например, 30m или 1h), а не время ожидания разрешения.",
+      "--require-all — получить разрешения на все цели одновременно или ни на одну. Нужна поддержка составной группы на сервере. По умолчанию разрешения выдаются независимо в одной задаче, как с --allow-partial в ydbd cms.",
+      "--dry-run — проверить возможность обслуживания. Даже PERFORMED в этом режиме не даёт разрешения на работы.",
+      "--priority N — приоритет от -100 до 100, по умолчанию 0. Чем меньше число, тем выше приоритет.",
+      "--availability-mode MODE — strong (по умолчанию), weak, smart (от strong к weak) или force. В режиме force пропускаются проверки групп хранения и State Storage, что может привести к недоступности данных.",
+      "--reason TEXT — причина обслуживания, до 128 байт.",
+      "Без --dry-run CLI создаёт задачу и выводит её ID. PERFORMED — разрешение выдано. При PENDING начинать работы нельзя; повторите попытку через refresh TASK."
     ],
     "examples": [
-      "ydb admin cluster maintenance lock pdisk --host host-01 --duration 1h --independent --task-id replace-disks-host-01 /dev/disk/by-id/wwn-A /dev/disk/by-id/wwn-B"
+      "ydb admin cluster maintenance lock pdisk --host host-01 --duration 1h /dev/disk/by-id/wwn-A /dev/disk/by-id/wwn-B"
     ],
     "before": [
       "ydbd cms request replace device --user ops --host host-01 --duration 60 --schedule --allow-partial /dev/disk/by-id/wwn-A /dev/disk/by-id/wwn-B"
     ],
     "results": [
       {
-        "command": "ydb admin cluster maintenance lock pdisk --host host-01 --duration 1h --independent --task-id replace-disks-host-01 /dev/disk/by-id/wwn-A /dev/disk/by-id/wwn-B",
-        "stdout": "Task: replace-disks-host-01\nACTION ID  ACTION  TARGET                        STATE\nperm-17    lock    host-01:/dev/disk/by-id/wwn-A  PERFORMED\n-          lock    host-01:/dev/disk/by-id/wwn-B  PENDING"
+        "command": "ydb admin cluster maintenance lock pdisk --host host-01 --duration 1h /dev/disk/by-id/wwn-A /dev/disk/by-id/wwn-B",
+        "stdout": "Task: maint-789\nACTION ID  ACTION  TARGET                         STATE      DEADLINE              REASON                       DETAILS\nperm-17    lock    host-01:/dev/disk/by-id/wwn-A  PERFORMED  2026-12-21T15:30:00Z\n-          lock    host-01:/dev/disk/by-id/wwn-B  PENDING                          TOO_MANY_UNAVAILABLE_VDISKS"
       }
     ]
   },
   "client admin cluster maintenance list": {
     "usage": "ydb admin cluster maintenance list [--user SID]",
     "options": [
-      "--user SID после list — показать только задачи, созданные пользователем с этим SID. Без опции выводятся все задачи. Корневой --user до команды задаёт логин для подключения."
+      "--user SID — показать задачи указанного пользователя вместо своих. Глобальная опция --user задаёт логин для подключения.",
+      "Срок действия указан для выданных разрешений. Причину ожидания можно узнать через get TASK."
     ],
     "examples": [
       "ydb admin cluster maintenance list",
@@ -655,11 +687,11 @@
     "results": [
       {
         "command": "ydb admin cluster maintenance list",
-        "stdout": "replace-disks-host-01\nmaint-nodes-42-57"
+        "stdout": "TASK ID    TARGET        STATE      DEADLINE (UTC)\nmaint-123  host host-01  PERFORMED  2026-12-21T15:30:00Z\nmaint-123  host host-02  PENDING    -\nmaint-456  node 42       PERFORMED  2026-12-21T16:00:00Z\nmaint-456  node 57       PERFORMED  2026-12-21T16:00:00Z"
       },
       {
         "command": "ydb admin cluster maintenance list --user ops@builtin",
-        "stdout": "replace-disks-host-01"
+        "stdout": "TASK ID    TARGET                         STATE      DEADLINE (UTC)\nmaint-789  host-01:/dev/disk/by-id/wwn-A  PERFORMED  2026-12-21T15:30:00Z\nmaint-789  host-01:/dev/disk/by-id/wwn-B  PENDING    -"
       }
     ]
   },
@@ -669,43 +701,49 @@
       "TASK — ID новой задачи. Показывает состояния действий и выданные ID, но не запрашивает ожидающие разрешения повторно."
     ],
     "examples": [
-      "ydb admin cluster maintenance get replace-disks-host-01"
+      "ydb admin cluster maintenance get maint-789"
     ],
     "before": [
       "ydbd cms request get --user ops REQUEST_ID"
     ],
     "results": [
       {
-        "command": "ydb admin cluster maintenance get replace-disks-host-01",
-        "stdout": "Task: replace-disks-host-01\nACTION ID  ACTION  TARGET                        STATE\nperm-17    lock    host-01:/dev/disk/by-id/wwn-A  PERFORMED\n-          lock    host-01:/dev/disk/by-id/wwn-B  PENDING"
+        "command": "ydb admin cluster maintenance get maint-789",
+        "stdout": "Task: maint-789\nACTION ID  ACTION  TARGET                         STATE      DEADLINE              REASON                       DETAILS\nperm-17    lock    host-01:/dev/disk/by-id/wwn-A  PERFORMED  2026-12-21T15:30:00Z\n-          lock    host-01:/dev/disk/by-id/wwn-B  PENDING                          TOO_MANY_UNAVAILABLE_VDISKS"
       }
     ]
   },
   "client admin cluster maintenance refresh": {
     "usage": "ydb admin cluster maintenance refresh TASK",
     "options": [
-      "TASK — ID новой задачи. Повторно запросить ожидающие разрешения; результат приходит сразу, отдельный get не требуется."
+      "TASK — ID задачи. В примере после освобождения разрешения на диск A (complete maint-789 --action-id perm-17) повторно запрашиваем разрешение на диск B."
     ],
     "examples": [
-      "ydb admin cluster maintenance refresh replace-disks-host-01"
+      "ydb admin cluster maintenance refresh maint-789"
     ],
     "before": [
       "ydbd cms request check --user ops REQUEST_ID"
     ],
     "results": [
       {
-        "command": "ydb admin cluster maintenance refresh replace-disks-host-01",
-        "stdout": "Task: replace-disks-host-01\nACTION ID  ACTION  TARGET                        STATE\nperm-18    lock    host-01:/dev/disk/by-id/wwn-B  PERFORMED"
+        "command": "ydb admin cluster maintenance refresh maint-789",
+        "stdout": "Task: maint-789\nACTION ID  ACTION  TARGET                         STATE      DEADLINE              REASON  DETAILS\nperm-18    lock    host-01:/dev/disk/by-id/wwn-B  PERFORMED  2026-12-21T16:30:00Z"
       }
     ]
   },
   "client admin cluster maintenance complete": {
-    "usage": "ydb admin cluster maintenance complete TASK --action-id ID [--action-id ID...]",
+    "usage": "ydb admin cluster maintenance complete TASK (--host HOST | --node NODE_ID | --action-id ID)...",
     "options": [
-      "--action-id ID — ID выданного разрешения из get или refresh. Обязателен; можно повторить. Другие действия задачи не затрагиваются."
+      "Укажите хотя бы одну цель, даже если в задаче только одна нода. Каждую опцию можно повторять.",
+      "--host HOST — освободить разрешение на хост целиком. Не затрагивает разрешения на отдельные ноды хоста.",
+      "--node NODE_ID — освободить разрешение на ноду, в том числе выбранную через lock host --node-type.",
+      "--action-id ID — ID разрешения из lock, get или refresh. Для работы с отдельным диском используйте эту опцию."
     ],
     "examples": [
-      "ydb admin cluster maintenance complete replace-disks-host-01 --action-id perm-17"
+      "ydb admin cluster maintenance complete maint-123 --host host-01",
+      "ydb admin cluster maintenance complete maint-234 --node 51",
+      "ydb admin cluster maintenance complete maint-456 --node 42 --node 57",
+      "ydb admin cluster maintenance complete maint-789 --action-id perm-17"
     ],
     "before": [
       "ydbd cms permission done --user ops PERMISSION_ID"
@@ -714,10 +752,10 @@
   "client admin cluster maintenance drop": {
     "usage": "ydb admin cluster maintenance drop TASK",
     "options": [
-      "TASK — закрыть всю задачу, включая выданные разрешения. Для drain/cordon снова разрешается размещение на ноде; таблетки обратно не переселяются."
+      "TASK — ID задачи. Для drain и cordon команда снова разрешает размещение на ноде, но не переселяет таблетки обратно."
     ],
     "examples": [
-      "ydb admin cluster maintenance drop replace-disks-host-01"
+      "ydb admin cluster maintenance drop maint-123"
     ]
   },
   "client admin cluster maintenance approve": {
@@ -726,7 +764,7 @@
       "TASK — вручную одобрить отложенную задачу. Это предложение для будущего API; допустимые причины отсрочки и полномочия ещё не согласованы."
     ],
     "examples": [
-      "ydb admin cluster maintenance approve replace-disks-host-01"
+      "ydb admin cluster maintenance approve maint-789"
     ],
     "before": [
       "ydbd cms request approve --user ops REQUEST_ID"

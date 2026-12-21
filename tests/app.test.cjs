@@ -652,23 +652,62 @@ test('maintenance list shows outputs with and without the creator filter', async
     ui.click('comment', mode + ':after:client admin cluster maintenance list');
     const card = ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0];
     assert.match(card, /ydbd cms request list --user ops/);
-    assert.match(card, /ydb admin cluster maintenance list<\/code><\/pre><div class="help-output"><span>stdout<\/span><pre><code>replace-disks-host-01\nmaint-nodes-42-57<\/code>/);
-    assert.match(card, /ydb admin cluster maintenance list --user ops@builtin<\/code><\/pre><div class="help-output"><span>stdout<\/span><pre><code>replace-disks-host-01<\/code>/);
+    assert.match(card, /вместо своих/);
+    assert.match(card, /ydb admin cluster maintenance list --user ops@builtin/);
+    const outputs = [...card.matchAll(/<span>stdout<\/span><pre><code>([\s\S]*?)<\/code>/g)].map(match => match[1]);
+    assert.equal(outputs.length, 2);
+    for (const output of outputs) {
+      assert.match(output, /TASK ID\s+TARGET\s+STATE\s+DEADLINE/);
+      assert.match(output, /PERFORMED\s+\d{4}-\d\d-\d\dT/);
+      assert.match(output, /PENDING\s+-/);
+    }
+    assert.match(outputs[0], /host host-01/);
+    assert.match(outputs[1], /host-01:\/dev\/disk/);
   }
 });
 
-test('Q4 lock help never advertises target-only switches or generic YAML creation', async () => {
+test('lock examples use independent targets by default and keep evacuation target-only', async () => {
   const ui = await loadApp();
-  const lock = 'client admin cluster maintenance lock host';
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
-    ui.click('comment', mode + ':after:' + lock);
-    const card = ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0];
-    for (const flag of ['--duration', '--task-id', '--independent', '--wait', '--wait-timeout']) assert.ok(card.includes(flag));
-    assert.ok(card.includes('--evict-vdisks') === (mode === 'target'));
-    assert.ok(card.includes('ydbd cms request restart host'));
+    for (const scope of ['host', 'node', 'pdisk']) {
+      const key = mode + ':after:client admin cluster maintenance lock ' + scope;
+      ui.click('comment', key);
+      const card = ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0];
+      for (const flag of ['--duration', '--require-all', '--priority', '--availability-mode', '--reason', '--dry-run']) {
+        assert.ok(card.includes(flag), scope + ' ' + flag);
+      }
+      assert.doesNotMatch(card, /--task-id|--independent|--wait/);
+      assert.equal(card.includes('--node-type'), scope === 'host');
+      assert.equal(card.includes('--evict-vdisks'), scope === 'host' && mode === 'target');
+      if (scope === 'host') {
+        assert.match(card, /lock host host-01 host-02 --duration 1h<\/code>[\s\S]*PERFORMED[\s\S]*PENDING/);
+        assert.match(card, /--node-type storage[\s\S]*node 51/);
+        assert.match(card, /Dry run: no task was created/);
+      }
+      ui.click('comment', key);
+    }
     assert.ok(ui.app.trees().right.some(n => n.path === 'client admin cluster maintenance approve') === (mode === 'target'));
     assert.ok(!ui.app.trees().right.some(n => n.path === 'client admin cluster maintenance create'));
+  }
+});
+
+test('complete always selects permissions; drop closes the whole task', async () => {
+  const ui = await loadApp();
+  for (const mode of ['near-term', 'target']) {
+    ui.mode(mode);
+    const { right } = ui.app.trees();
+    const help = command => ui.app.commentFor(right.find(n => n.path === 'client admin ' + command), 'after').help;
+    const complete = help('cluster maintenance complete');
+    assert.match(complete.usage, /complete TASK \(--host HOST \| --node NODE_ID \| --action-id ID\)\.\.\./);
+    for (const example of complete.examples) assert.match(example, /complete \S+ --(?:host|node|action-id) \S+/);
+    assert.ok(complete.examples.some(cmd => cmd.includes('--node 42 --node 57')));
+    assert.match(help('cluster maintenance drop').usage, /drop TASK$/);
+    const filtered = help('node list').results.find(row => row.command.includes('--host host-01 --type storage'));
+    assert.match(filtered.stdout, /51\s+host-01\b.*storage/);
+    assert.doesNotMatch(filtered.stdout, /dynamic/);
+    assert.match(help('node drain').usage, /--wait/);
+    for (const command of ['node drain', 'node cordon']) assert.doesNotMatch(JSON.stringify(help(command)), /--task-id/);
   }
 });
 

@@ -113,14 +113,13 @@
       "text": "Заранее сообщает CMS об окне перезапуска одного сервиса. В отличие от запроса разрешения, это уведомление о внешних работах; прямой замены пока не предлагаем."
     },
     "cms permission done": {
-      "text": "Предлагается ydb admin cluster maintenance complete TASK --action-id ID. Освобождает выбранное разрешение после работ; опцию можно повторить. Другие разрешения задачи остаются в силе."
+      "text": "Для новых задач — ydb admin cluster maintenance complete TASK --action-id ID. Разрешение на хост или ноду можно выбрать по --host HOST или --node NODE_ID. Нужно указать хотя бы одну цель, каждую опцию можно повторять."
     },
     "cms permission get": {
       "text": "В новой задаче предлагается ydb admin cluster maintenance get TASK: в нём видны действия и выданные разрешения. Старые ID с новым интерфейсом несовместимы."
     },
     "cms permission list": {
-      "text": "Для новых задач предлагаем найти задачу через ydb admin cluster maintenance list, затем посмотреть выданные разрешения через get TASK.",
-      "targetText": "Предлагается найти задачу через ydb admin cluster maintenance list, затем посмотреть разрешения через get TASK. Нужен ли отдельный поиск действующего разрешения без ID задачи, пока не решено."
+      "text": "ydb admin cluster maintenance list показывает ресурсы, состояния и сроки действия разрешений по своим задачам. Для задач другого пользователя — list --user SID. Знать ID задачи заранее не нужно."
     },
     "cms permission reject": {
       "text": "Если разрешение уже выдано, но работы отменены, предлагается ydb admin cluster maintenance complete TASK --action-id ID. Оно освобождает только выбранное разрешение, как и при завершении работ."
@@ -136,22 +135,20 @@
       "text": "Предлагается ydb admin cluster maintenance get TASK. Показывает текущее состояние действий задачи. Если разрешение ещё не выдано, get сам не повторяет попытку — для этого есть refresh."
     },
     "cms request list": {
-      "text": "Для новых задач предлагается ydb admin cluster maintenance list [--user SID]. После list опция фильтрует задачи по SID создателя. Заявки, созданные через старый API, не становятся задачами MaintenanceService — их завершают через старый интерфейс."
+      "text": "ydb admin cluster maintenance list показывает свои задачи, list --user SID — задачи указанного пользователя. Заявки старого API по-прежнему завершаются через ydbd cms."
     },
     "cms request reject": {
       "text": "Предлагается ydb admin cluster maintenance drop TASK — отменить всю задачу, включая выданные разрешения. Если работы нужно отменять независимо, предлагаются отдельные задачи. Частичную отмену внутри задачи это не заменяет."
     },
     "cms request replace device": {
-      "text": "Для физических дисков — ydb admin cluster maintenance lock pdisk --host HOST PATH...: один хост и пути к устройствам на нём. Чтобы получать разрешения независимо, добавьте --independent.",
-      "targetText": "Для физических дисков — ydb admin cluster maintenance lock pdisk --host HOST PATH...: один хост и пути к устройствам на нём. Разрешение на один VDisk этот вызов не выдаёт."
+      "text": "Для физических дисков — ydb admin cluster maintenance lock pdisk --host HOST PATH... --duration TIME. Разрешения выдаются независимо, как с --allow-partial в ydbd cms. Чтобы получить их все одновременно, укажите --require-all. Отдельный VDisk выбрать нельзя."
     },
     "cms request restart host": {
-      "text": "ydb admin cluster maintenance lock host запрашивает разрешение обслужить хост. Если вместо имён хостов указаны ID нод, используйте lock node. Эти команды сами ничего не перезапускают.",
-      "targetText": "Для обычного обслуживания — ydb admin cluster maintenance lock host или lock node. Режим lock host --evict-vdisks требует доработки MaintenanceService: CMS переносит VDisk до выдачи разрешения. Обход лимита недоступности БД (--tenant-policy none) не предлагаем переносить."
+      "text": "Для имён хостов — ydb admin cluster maintenance lock host, для ID нод — lock node. Старому режиму по умолчанию соответствует --require-all, а --allow-partial теперь не нужен: разрешения выдаются независимо.",
+      "targetText": "Для имён хостов — ydb admin cluster maintenance lock host, для ID нод — lock node. Для одновременной выдачи всех разрешений укажите --require-all. В режиме lock host --evict-vdisks CMS сначала переносит VDisk; потребуется доработка MaintenanceService. Обход лимита недоступности БД (--tenant-policy none) не предлагаем переносить."
     },
     "cms request restart service": {
-      "text": "Полной замены не обещаем: ydb admin cluster maintenance lock node выдаёт разрешение на ноду, а не на именованный сервис. Старый вызов остаётся рабочим.",
-      "targetText": "Предлагается найти ноды нужного сервиса на хосте и запросить разрешение через ydb admin cluster maintenance lock node. Нужно уточнить, эквивалентно ли это разрешению на перезапуск только storage. Весь хост при этом блокировать не предлагается."
+      "text": "Для обслуживания storage-нод — ydb admin cluster maintenance lock host HOST --node-type storage --duration 1h. CLI найдёт подходящие ноды и запросит разрешения на их ID, а не на весь хост. Это не разрешение на произвольный именованный сервис."
     },
     "cms request restart tenant": {
       "text": "Предлагается получить ноды БД, показать их физические хосты без повторов и вызвать ydb admin cluster maintenance lock host HOST... Раньше хосты выбирала CMS при обработке заявки; теперь клиент выбирает их при отправке."
