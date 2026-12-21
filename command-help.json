@@ -268,12 +268,17 @@
       "--format json — машинный вывод. По умолчанию вывод для человека."
     ],
     "examples": [
+      "ydb -p orders admin database status",
       "ydb -p orders admin database status --format json"
     ],
     "before": [
       "ydbd admin database /Root/orders status"
     ],
     "results": [
+      {
+        "command": "ydb -p orders admin database status",
+        "stdout": "Database: /Root/orders\nState: RUNNING\nGeneration: 7\nRequired resources:\n  Storage ssd: 5\nAllocated resources:\n  Storage ssd: 5\nData size hard quota (bytes): 107374182400\nData size soft quota (bytes): 96636764160"
+      },
       {
         "command": "ydb -p orders admin database status --format json",
         "stdout": "{\n  \"path\": \"/Root/orders\",\n  \"state\": \"RUNNING\",\n  \"generation\": \"7\",\n  \"required_resources\": {\"storage_units\": [{\"unit_kind\": \"ssd\", \"count\": \"5\"}]},\n  \"allocated_resources\": {\"storage_units\": [{\"unit_kind\": \"ssd\", \"count\": \"5\"}]},\n  \"database_quotas\": {\n    \"data_size_hard_quota\": \"107374182400\",\n    \"data_size_soft_quota\": \"96636764160\"\n  }\n}"
@@ -289,7 +294,7 @@
       "--attribute KEY=VALUE — атрибут создаваемой БД; можно повторять.",
       "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
       "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "При временном сбое связи CLI повторяет запрос с тем же ключом идемпотентности. Новый запуск команды создаёт новый ключ.",
       "Команда ждёт завершения операции создания, а не запуска вычислительных нод.",
       "-y, --assume-yes — пропустить подтверждение. Указывается перед admin."
     ],
@@ -310,7 +315,7 @@
       "--attribute KEY=VALUE — атрибут создаваемой БД; можно повторять.",
       "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
       "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "При временном сбое связи CLI повторяет запрос с тем же ключом идемпотентности. Новый запуск команды создаёт новый ключ.",
       "Команда ждёт завершения операции создания, а не запуска вычислительных нод.",
       "-y, --assume-yes — пропустить подтверждение. Указывается перед admin."
     ],
@@ -329,7 +334,7 @@
       "--attribute KEY=VALUE — атрибут создаваемой БД; можно повторять.",
       "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
       "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
+      "При временном сбое связи CLI повторяет запрос с тем же ключом идемпотентности. Новый запуск команды создаёт новый ключ.",
       "Команда ждёт завершения операции создания, а не запуска вычислительных нод.",
       "-y, --assume-yes — пропустить подтверждение. Указывается перед admin."
     ],
@@ -341,17 +346,17 @@
     ]
   },
   "client admin database storage-units add": {
-    "usage": "ydb admin database storage-units add [--database-path PATH] KIND:COUNT ...",
+    "usage": "ydb admin database storage-units add [--database-path PATH] [--expected-generation N] KIND:COUNT ...",
     "options": [
       "KIND:COUNT — тип и число добавляемых групп. Несколько типов через пробел передаются одним запросом.",
       "Для shared-БД можно увеличить только существующий пул. У serverless-БД своих групп нет.",
       "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
-      "--expected-generation N — применить изменение только к указанной версии настроек БД.",
+      "--expected-generation N — изменить настройки, только если их версия всё ещё равна N (Generation в ydb admin database status). Без опции CLI сам запрашивает версию.",
+      "При сбое связи CLI повторяет запрос с тем же ключом идемпотентности и исходной версией. Повторный запуск без --expected-generation может добавить группы ещё раз.",
       "-y, --assume-yes — пропустить подтверждение. Указывается перед admin."
     ],
     "examples": [
-      "ydb -p orders admin database storage-units add ssd:2",
+      "ydb -p orders admin database storage-units add ssd:2 --expected-generation 7",
       "ydb -p prod-root admin database storage-units add --database-path /Root/reports ssd:2 hdd:1"
     ],
     "before": [
@@ -360,13 +365,13 @@
     ]
   },
   "client admin database storage-units remove": {
-    "usage": "ydb admin database storage-units remove [--database-path PATH] KIND:COUNT ...",
+    "usage": "ydb admin database storage-units remove [--database-path PATH] [--expected-generation N] KIND:COUNT ...",
     "options": [
       "KIND:COUNT — тип и число удаляемых групп. Несколько типов через пробел передаются одним запросом.",
       "Только для dedicated-БД. В каждом пуле должна остаться хотя бы одна группа.",
       "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
-      "--expected-generation N — применить изменение только к указанной версии настроек БД.",
+      "--expected-generation N — изменить настройки, только если их версия всё ещё равна N (Generation в ydb admin database status). Без опции CLI сам запрашивает версию.",
+      "При сбое связи CLI повторяет запрос с тем же ключом идемпотентности и исходной версией. Повторный запуск без --expected-generation может удалить группы ещё раз.",
       "CLI проверяет, что запрошенное число групп уменьшилось. Физическое освобождение групп может завершиться позже.",
       "-y, --assume-yes — пропустить подтверждение. Указывается перед admin."
     ],
@@ -414,14 +419,14 @@
     ]
   },
   "client admin database quotas set": {
-    "usage": "ydb admin database quotas set [--database-path PATH] [--data-size-hard-quota BYTES] [--data-size-soft-quota BYTES]",
+    "usage": "ydb admin database quotas set [--database-path PATH] [--expected-generation N] [--data-size-hard-quota BYTES] [--data-size-soft-quota BYTES]",
     "options": [
       "--database-path PATH — другая БД по абсолютному пути. По умолчанию используется БД подключения или профиля.",
       "--data-size-hard-quota BYTES — порог, после которого запись новых данных отклоняется.",
       "--data-size-soft-quota BYTES — порог, ниже которого запись возобновляется.",
       "Укажите хотя бы один порог; неуказанные значения сохраняются.",
-      "--idempotency-key KEY — ключ одного запроса. Для сетевых повторов CLI сохраняет сгенерированный UUID; для повторного запуска скрипта можно указать собственный ключ.",
-      "--expected-generation N — применить изменение только к указанной версии настроек БД.",
+      "--expected-generation N — изменить настройки, только если их версия всё ещё равна N (Generation в ydb admin database status). Без опции CLI сам запрашивает версию.",
+      "При сбое связи CLI повторяет запрос с тем же ключом идемпотентности и исходной версией. Новый запуск команды создаёт новый ключ.",
       "-y, --assume-yes — пропустить подтверждение. Указывается перед admin."
     ],
     "examples": [
