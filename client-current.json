@@ -815,6 +815,12 @@
                   "description": "Commit offset for consumer",
                   "aliases": [],
                   "children": []
+                },
+                {
+                  "name": "reset",
+                  "description": "Reset consumer offsets on all topic partitions. This closes active read sessions for the consumer. If the operation fails, some offsets may already have changed.",
+                  "aliases": [],
+                  "children": []
                 }
               ]
             }

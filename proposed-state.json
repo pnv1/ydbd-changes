@@ -7,11 +7,11 @@
   "principle": "Новые клиентские команды добавляются в общий YDB CLI, а не в старые сетевые ветки ydbd. До отключения старого пути проверяем доступность полноценной замены; скрытие из справки само по себе не отключает команду.",
   "rootOrder": ["server", "client", "tools"],
   "targetNodes": {
-    "tools": { "description": "Tools for working with local server resources and internal APIs", "childOrder": ["admin", "config", "disk", "scheme"], "relocatedChildren": true },
-    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] },
+    "tools": { "description": "Tools for local resources and internal server APIs", "childOrder": ["admin", "config", "disk", "scheme"], "relocatedChildren": true },
+    "tools scheme": { "description": "Internal scheme operations" },
     "tools admin": { "temporary": true, "subtreeSummary": "временное зеркало" },
     "tools admin bs": { "aliases": ["blobstorage"], "description": "Blob Storage management" },
-    "tools disk": { "description": "Local PDisk operations", "childOrder": ["info", "format", "obliterate"] }
+    "tools disk": { "childOrder": ["info", "format", "obliterate"] }
   },
   "stages": [
     {
@@ -53,7 +53,7 @@
       "path": "tools admin",
       "action": "add",
       "decision": "accepted",
-      "reason": "Временное зеркало оставшихся команд BlobStorage и Console, с теми же обработчиками. Для каждой операции убираем оба пути, когда доступна замена и на неё переведены пользователи либо операция больше не нужна."
+      "reason": "Временное зеркало оставшихся команд BlobStorage и Console. Опции подключения остаются в корне ydbd. Убираем оба пути, когда пользователи перешли на замену либо операция больше не нужна."
     },
     {
       "path": "admin blobstorage disk",
@@ -131,7 +131,7 @@
       "action": "hide-tree",
       "decision": "accepted",
       "replacement": "Нет",
-      "reason": "Команды устарели, известных пользователей нет. Скрываем из справки; старые вызовы работают с предупреждением в stderr. В YDB CLI их не переносим."
+      "reason": "Команды устарели, известных пользователей нет. Скрываем из справки, но сохраняем работоспособность. В YDB CLI их не переносим."
     },
     {
       "path": "admin database * pools add",
@@ -272,7 +272,7 @@
       "action": "hide",
       "decision": "accepted",
       "replacement": "ydbd client scheme ls PATH — список объектов по пути",
-      "reason": "Для обычного списка по пути сразу предупреждаем в stderr. Например: Warning: 'ydbd db schema ls' is deprecated. Use 'ydbd client scheme ls /Root/app' instead. Старый вызов и его формат вывода пока сохраняются."
+      "reason": "Старый вызов и его формат вывода сохраняются. В stderr: Warning: Deprecated; will be removed. Use ydbd client scheme ls instead. Connection options: ydbd client --help"
     },
     {
       "path": "db schema mkdir",
@@ -292,7 +292,7 @@
       "action": "hide",
       "decision": "accepted",
       "replacement": "ydb scheme cp SRC DST; для атомарного копирования набора — ydb tools copy",
-      "reason": "Скрываем старый путь после добавления простого cp через TableService.CopyTable."
+      "reason": "Для одной таблицы используйте scheme cp, для дерева каталогов со строковыми таблицами — scheme cp -r."
     },
     {
       "path": "db schema table options",

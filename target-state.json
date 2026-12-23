@@ -14,10 +14,9 @@
     "client admin cluster maintenance approve": { "subtreeSummary": "нужен public API" },
     "client admin cluster state": { "subtreeSummary": "обсуждается состав сводки" },
     "client admin cluster reassign-tablets": { "subtreeSummary": "отдельное предложение для стабильного CLI" },
-    "tools": { "description": "Tools for working with local server resources and internal APIs", "childOrder": ["config", "disk", "scheme"] },
-    "tools scheme execute": { "description": "Execute a SchemeShard operation from an internal protobuf", "aliases": [] },
+    "tools": { "description": "Tools for local resources and internal server APIs", "childOrder": ["config", "disk", "scheme"] },
+    "tools scheme": { "description": "Internal scheme operations" },
     "tools disk": {
-      "description": "Local PDisk operations",
       "childOrder": ["info", "format", "obliterate"]
     }
   },
@@ -44,7 +43,7 @@
       "path": "client admin cluster maintenance approve",
       "action": "add",
       "decision": "accepted",
-      "reason": "Предлагается ручное одобрение отложенной заявки через новый метод MaintenanceService. Refresh только повторяет обычные проверки. Кто вправе одобрить заявку и в каких случаях — ещё обсуждается."
+      "reason": "Дежурный вручную выдаёт отложенное разрешение: статус меняется с PENDING на PERFORMED. В отличие от refresh, который повторяет обычные проверки, для approve нужен новый метод MaintenanceService. Полномочия и условия одобрения ещё обсуждаются."
     },
     {
       "path": "client admin cluster state",
@@ -69,6 +68,18 @@
       "action": "modify",
       "decision": "accepted",
       "reason": "После расширения SchemeService.DescribePath опция --show-id выведет ID объекта по пути, а --id 72057594046678944:43 или --id '[72057594046678944:43]' покажет путь и описание объекта по ID. В описании также появятся пользовательские атрибуты. Как показывать ещё создающийся объект и нужно ли ждать его готовности, решает команда SchemeShard; отдельные опции не зафиксированы."
+    },
+    {
+      "path": "client table attribute",
+      "action": "hide-tree",
+      "decision": "accepted",
+      "reason": "Скрываем только после появления scheme user-attributes. Старые вызовы продолжают работать до миграции скриптов."
+    },
+    {
+      "path": "client admin database attribute",
+      "action": "hide-tree",
+      "decision": "accepted",
+      "reason": "Скрываем только после появления scheme user-attributes. Перед отключением проверяем сценарии, которые используют CMS."
     },
     {
       "path": "client scheme user-attributes",

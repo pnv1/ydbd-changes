@@ -556,6 +556,7 @@ button { font: inherit; }
 .help-example + .help-example { margin-top: 8px; }
 .help-output, .help-file figcaption { color: var(--muted); font-size: 11px; }
 .help-output pre, .help-file pre { color: var(--ink); font-size: 12px; }
+.help-output pre { white-space: pre; overflow-x: auto; }
 .help-file, .help-input-note { margin: 4px 0; }
 .help-input-note { font-size: 12px; }
 

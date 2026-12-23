@@ -152,7 +152,8 @@ function buildTargetTree(currentTree, embeddedClient) {
       } else {
         insertPath(target, change.path.split(" "), null, change);
       }
-    } else if (change.action === "modify") {
+    } else if (change.action === "modify" || change.action === "hide-tree") {
+      // Target-only changes may retire branches inherited from the Q4 client.
       const node = findNode(target, change.path);
       if (node) node.change = { ...change, target: true };
     }

@@ -319,7 +319,7 @@ test('target help has server, client and permanent server tools, without the tem
   assert.doesNotMatch(ui.diff.innerHTML, /class="child-count">0<\/span>/);
 });
 
-test('the target client keeps the entire Q4 tree and applies later additions', async () => {
+test('the target client replaces Q4 attribute branches only after their successor appears', async () => {
   const ui = await loadApp();
   const quarter = ui.app.visibleClientPaths();
   const q4Description = ui.app.trees().right.find(node => node.path === 'client scheme describe').description;
@@ -327,7 +327,12 @@ test('the target client keeps the entire Q4 tree and applies later additions', a
   const target = Array.from(ui.app.visibleClientPaths());
   const visible = new Set(target);
   assert.equal(visible.size, target.length, 'every path is unique');
-  for (const path of quarter) assert.ok(visible.has(path), path);
+  const retiring = ['client table attribute', 'client admin database attribute'];
+  for (const path of retiring) assert.ok(quarter.includes(path), path);
+  for (const path of quarter) {
+    const retired = retiring.some(prefix => path === prefix || path.startsWith(prefix + ' '));
+    assert.equal(visible.has(path), !retired, path);
+  }
   for (const path of ['client sql', 'client topic', 'client tools copy', 'client scheme cp',
     'client scheme user-attributes get', 'client admin cluster maintenance approve']) {
     assert.ok(visible.has(path), path);
@@ -358,21 +363,24 @@ test('both proposals mark the server-only scheme command as moved', async () => 
     assert.equal(adopted.sourcePath, old.path);
     assert.equal(comment.replacement, 'ydbd ' + replacement);
     assert.match(comment.help.before[0], /ydbd -s "\$LEGACY_ENDPOINT" db schema execute/);
-    assert.equal(comment.help.examples[0], 'ydbd tools scheme execute -e "$LEGACY_ENDPOINT" schema-script.pb.txt --txid');
+    assert.equal(comment.help.examples[0], 'ydbd tools scheme execute -s "$LEGACY_ENDPOINT" schema-script.pb.txt --txid');
+    assert.doesNotMatch(JSON.stringify(comment.help), /--endpoint|execute -e /);
     assert.ok(comment.help.examples.includes('ydbd tools scheme execute --help'));
-    for (const flag of ['--endpoint', '--token-file', '--ca-file', '--client-cert-file', '--client-cert-key-file']) {
+    for (const flag of ['--server', '--token-file', '--ca-file', '--client-cert-file', '--client-cert-key-file',
+      '--client-cert-key-password-file', '--profile', '--user', '--password-file', '--no-password']) {
       assert.ok(comment.help.options.some(option => option.includes(flag)), flag);
     }
     assert.equal(comment.help.results[0].stdout, 'TxId: 12345');
     if (mode === 'near-term') assert.match(comment.reason, /stderr/);
-    assert.equal(right.find(node => node.path === 'tools').description, 'Tools for working with local server resources and internal APIs');
+    assert.equal(right.find(node => node.path === 'tools').description, 'Tools for local resources and internal server APIs');
     const paths = ui.app.visibleClientPaths();
     for (const excluded of ['internal', 'version', 'update', 'config completion']) {
       assert.ok(!paths.includes('client ' + excluded), excluded);
     }
     assert.ok(!left.some(node => node.path === replacement));
     assert.ok(!right.some(node => node.path === old.path));
-    assert.match(adopted.description, /internal protobuf/);
+    assert.equal(adopted.description, 'Execute schema protobuf');
+    assert.ok(adopted.aliases.includes('exec'));
   }
 });
 
@@ -464,7 +472,7 @@ test('Q4 distinguishes hiding a path from moving it and keeps server unchanged',
     assert.equal(ui.app.rowType(before(command), 'before'), 'hidden', command);
     assert.ok(ui.diff.innerHTML.includes(`class="diff-cell hidden" data-side="before" data-path="${command}"`), command);
   }
-  assert.match(ui.app.commentFor(before('db schema ls'), 'before').reason, /stderr.*Warning: 'ydbd db schema ls' is deprecated\. Use 'ydbd client scheme ls \/Root\/app' instead\./);
+  assert.match(ui.app.commentFor(before('db schema ls'), 'before').reason, /stderr.*Warning: Deprecated; will be removed\. Use ydbd client scheme ls instead\. Connection options: ydbd client --help/);
 });
 
 test('Q4 makes tools green and all its descendants orange', async () => {
@@ -620,7 +628,8 @@ test('cards show examples, outputs and unchanged input formats', async () => {
     ['client admin database create dedicated', /create ssd:2 hdd:3[\s\S]*create dedicated .*--storage-units ssd:2 --storage-units hdd:3/],
     ['client admin database storage-units add', /pools add ssd:2[\s\S]*storage-units add ssd:2/],
     ['client admin database quotas get', /<span>stdout<\/span><pre><code>107374182400<\/code>/],
-    ['client admin node drain', /<span>stderr<\/span><pre><code>To allow tablet placement[\s\S]*maintenance drop maint-42/],
+    ['client admin node drain', /<span>stderr<\/span><pre><code>Tablet placement may resume when node 42 restarts.[\s\S]*To allow tablet placement[\s\S]*maintenance drop maint-/],
+    ['tools disk format', /--guid[\s\S]*--disk-size[\s\S]*--physical-chunk-size[\s\S]*--erasure-encode/],
     ['client admin tablet execute', /Формат не меняется: тот же текст программы MiniKQL/],
     ['tools config validate', /<span>stderr<\/span><pre><code>OK<\/code>/]
   ]) {
@@ -653,16 +662,15 @@ test('maintenance list shows outputs with and without the creator filter', async
     const card = ui.diff.innerHTML.match(/<section class="command-help"[\s\S]*?<\/section>/)[0];
     assert.match(card, /ydbd cms request list --user ops/);
     assert.match(card, /вместо своих/);
-    assert.match(card, /ydb admin cluster maintenance list --user ops@builtin/);
+    assert.match(card, /ydb -p demo admin cluster maintenance list --user demo\w+/);
     const outputs = [...card.matchAll(/<span>stdout<\/span><pre><code>([\s\S]*?)<\/code>/g)].map(match => match[1]);
     assert.equal(outputs.length, 2);
     for (const output of outputs) {
-      assert.match(output, /TASK ID\s+TARGET\s+STATE\s+DEADLINE/);
-      assert.match(output, /PERFORMED\s+\d{4}-\d\d-\d\dT/);
-      assert.match(output, /PENDING\s+-/);
+      assert.match(output, /TASK ID +│ TARGET +│ STATE +│ DEADLINE \(UTC\)/);
+      assert.match(output, /PENDING +│ -/);
     }
-    assert.match(outputs[0], /host host-01/);
-    assert.match(outputs[1], /host-01:\/dev\/disk/);
+    assert.match(outputs[0], /node 1 │ PERFORMED │ \d{4}-\d\d-\d\d \d\d:\d\d:\d\d/);
+    assert.doesNotMatch(outputs[1], /PERFORMED/);
   }
 });
 
@@ -680,10 +688,15 @@ test('lock examples use independent targets by default and keep evacuation targe
       assert.doesNotMatch(card, /--task-id|--independent|--wait/);
       assert.equal(card.includes('--node-type'), scope === 'host');
       assert.equal(card.includes('--evict-vdisks'), scope === 'host' && mode === 'target');
+      assert.match(card, /Dry run: no task was created[\s\S]*WOULD BE GRANTED/);
       if (scope === 'host') {
-        assert.match(card, /lock host host-01 host-02 --duration 1h<\/code>[\s\S]*PERFORMED[\s\S]*PENDING/);
-        assert.match(card, /--node-type storage[\s\S]*node 51/);
-        assert.match(card, /Dry run: no task was created/);
+        assert.match(card, /lock host host-01 host-02 --duration 1h<\/code>/);
+        assert.match(card, /--node-type storage[\s\S]*node 8 │ NOT GRANTED/);
+      } else if (scope === 'node') {
+        assert.match(card, /Details:[\s\S]*DISABLED_NODES_LIMIT_REACHED/);
+        assert.match(card, /To retry pending requests[\s\S]*refresh maint-[\s\S]*complete maint-[\s\S]*--node 1[\s\S]*drop maint-/);
+      } else {
+        assert.match(card, /TOO_MANY_UNAVAILABLE_VDISKS[\s\S]*--action-id /);
       }
       ui.click('comment', key);
     }
@@ -701,10 +714,11 @@ test('complete always selects permissions; drop closes the whole task', async ()
     const complete = help('cluster maintenance complete');
     assert.match(complete.usage, /complete TASK \(--host HOST \| --node NODE_ID \| --action-id ID\)\.\.\./);
     for (const example of complete.examples) assert.match(example, /complete \S+ --(?:host|node|action-id) \S+/);
-    assert.ok(complete.examples.some(cmd => cmd.includes('--node 42 --node 57')));
+    assert.ok(complete.examples.some(cmd => cmd.includes('--node 1 --node 2')));
+    assert.match(complete.results[0].stderr, /No granted permission/);
     assert.match(help('cluster maintenance drop').usage, /drop TASK$/);
-    const filtered = help('node list').results.find(row => row.command.includes('--host host-01 --type storage'));
-    assert.match(filtered.stdout, /51\s+host-01\b.*storage/);
+    const filtered = help('node list').results.find(row => row.command.includes('--host localhost --type storage'));
+    assert.equal(filtered.stdout.match(/localhost.*storage/g).length, 8);
     assert.doesNotMatch(filtered.stdout, /dynamic/);
     assert.match(help('node drain').usage, /--wait/);
     for (const command of ['node drain', 'node cordon']) assert.doesNotMatch(JSON.stringify(help(command)), /--task-id/);
@@ -803,12 +817,16 @@ test('both horizons retire legacy compute-unit commands without a CLI or YAML re
   }
 });
 
-test('recursive chown help describes per-object updates and partial failure', async () => {
+test('recursive cp and chown explain supported objects and partial failures', async () => {
   const ui = await loadApp();
   for (const mode of ['near-term', 'target']) {
     ui.mode(mode);
     const { right } = ui.app.trees();
     const chown = ui.app.commentFor(right.find(node => node.path === 'client scheme permissions chown'), 'after').help;
+    assert.match(chown.usage, /\[-R\]/);
+    const cp = ui.app.commentFor(right.find(node => node.path === 'client scheme cp'), 'after').help;
+    assert.match(cp.options.join(' '), /дерево каталогов.*Ошибка копирования всегда останавливает/);
+    assert.match(cp.results[1].stdout, /Created directory: .*archive\n[\s\S]*Copied: .*archive\/orders/);
     assert.match(chown.options.join(' '), /отдельным запросом.*существующий public API.*транзакции нет.*сохранят нового владельца/);
   }
 });
